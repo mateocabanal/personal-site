@@ -1,0 +1,44 @@
+{
+  "name": "personal-website",
+  "private": true,
+  "type": "module",
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false,
+    "@parcel/watcher": false
+  },
+  "scripts": {
+    "serve": "lume build -s",
+    "build": "lume build"
+  },
+  "dependencies": {
+    "@lumeland/cms": "^1.0.3",
+    "@lumeland/core": "^1.1.0",
+    "@lumeland/lume": "^4.0.3",
+    "@lumeland/plugin-cms": "^1.0.1",
+    "@lumeland/plugin-favicon": "^1.0.0",
+    "@lumeland/plugin-google-fonts": "^1.0.0",
+    "@lumeland/plugin-icons": "^1.0.0",
+    "@lumeland/plugin-json-ld": "^1.0.0",
+    "@lumeland/plugin-jsx": "^1.0.0",
+    "@lumeland/plugin-katex": "^1.0.1",
+    "@lumeland/plugin-markdown-footnotes": "^1.0.1",
+    "@lumeland/plugin-mdx": "^1.0.0",
+    "@lumeland/plugin-metas": "^1.0.0",
+    "@lumeland/plugin-minify-html": "^1.0.0",
+    "@lumeland/plugin-nav": "^1.0.0",
+    "@lumeland/plugin-og-images": "^1.0.0",
+    "@lumeland/plugin-pagefind": "^1.0.0",
+    "@lumeland/plugin-prism": "^1.0.0",
+    "@lumeland/plugin-purgecss": "^1.0.1",
+    "@lumeland/plugin-robots": "^1.0.0",
+    "@lumeland/plugin-sass": "^1.0.1",
+    "@lumeland/plugin-svgo": "^1.0.0",
+    "@lumeland/plugin-terser": "^1.0.0",
+    "@lumeland/plugin-toc": "^1.0.0",
+    "@lumeland/plugin-unocss": "^1.0.0",
+    "@lumeland/plugin-validate-html": "^1.0.0",
+    "@lumeland/plugin-well-known": "^1.0.0",
+    "@lumeland/ssx": "^0.1.16"
+  }
+}

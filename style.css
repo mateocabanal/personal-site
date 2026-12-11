@@ -1,0 +1,317 @@
+:root {
+  color-scheme: dark;
+  --screen: #030403;
+  --scanline-pitch: 7px;
+  --scanline-width: 2px;
+  --crt-aura-blur: 14px;
+  --crt-trace: #a6ff8a;
+  --crt-trace-glow: #5bff43;
+  --panel: #0b140c;
+  --phosphor: #9be88d;
+  --bright: #bbffa7;
+  --muted: #75b96b;
+  --dim: #649c5d;
+  --border: #426d3d;
+  --glow: 0 0 2px #b4ff9d30, 0 0 10px #8dff7540;
+  --crt-blur: 0.25px;
+  /* Optional: set to crt-flicker 8s linear infinite. */
+  /* --crt-flicker: none; */
+  --crt-flicker: crt-flicker 8s linear infinite;
+  --mono: "IBM Plex Mono", "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { min-width: 0; scroll-padding-top: 1rem; }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--crt-blur));
+  backdrop-filter: blur(var(--crt-blur));
+  animation: var(--crt-flicker);
+}
+body {
+  margin: 0;
+  background: var(--screen);
+  color: var(--phosphor);
+  font: 15px/1.75 var(--mono);
+  text-shadow: var(--glow);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, #00000036 0, #00000036 var(--scanline-width), transparent var(--scanline-width), transparent var(--scanline-pitch)),
+    repeating-linear-gradient(90deg, #aaff9203 0px, #aaff9203 1px, transparent 1px, transparent 3px);
+}
+/* Slow liquid phosphor fills the viewport behind the terminal scrollback. */
+.crt-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--screen);
+}
+.crt-aura svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A luminous trace, a close halo, and a faint phosphor bloom. */
+.crt-aura-bloom, .crt-aura-halo, .crt-aura-trace { fill: none; }
+.crt-aura-bloom {
+  stroke: var(--crt-trace-glow);
+  stroke-width: 7px;
+  opacity: .24;
+  filter: blur(var(--crt-aura-blur));
+}
+.crt-aura-halo {
+  stroke: var(--crt-trace-glow);
+  stroke-width: 3px;
+  opacity: .55;
+  filter: blur(3px);
+}
+.crt-aura-trace {
+  stroke: var(--crt-trace);
+  stroke-width: 1.25px;
+  opacity: .7;
+  filter: blur(.35px);
+}
+::selection { background: var(--phosphor); color: var(--screen); text-shadow: none; }
+a { color: var(--bright); text-underline-offset: .2em; }
+a:hover { background: var(--phosphor); color: var(--screen); text-shadow: none; }
+a:focus-visible { outline: 2px solid var(--bright); outline-offset: 4px; }
+.site-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  /* Center the whole terminal, not individual lines of scrollback.
+     Keep the original 86-column banner width, plus responsive gutters. */
+  max-width: calc(86ch + 2 * clamp(1rem, 3vw, 2rem));
+  margin-inline: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(1rem, 3vw, 2rem);
+  display: flex;
+  flex-direction: column;
+}
+.terminal-banner {
+  width: 100%;
+  max-width: 86ch;
+  border: 1px solid var(--border);
+  padding: .75rem 1rem;
+}
+.terminal-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .15rem 1rem;
+  padding: 0;
+}
+.wordmark { font-weight: bold; text-decoration: none; letter-spacing: .06em; }
+.terminal-mode { color: var(--dim); font-size: .75rem; }
+.terminal-banner nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1.25rem;
+  border-top: 1px dashed var(--border);
+  padding: .5rem 0;
+  font-size: .85rem;
+}
+.terminal-banner nav a { color: var(--muted); text-decoration: none; }
+.terminal-banner nav a:hover { color: var(--screen); }
+.terminal-banner .shell-hint { margin: .2rem 0 0; }
+main { flex: 1; min-width: 0; }
+.terminal-screen main { display: flex; flex-direction: column; }
+.intro { padding: 0; max-width: 65ch; }
+.ascii-logo {
+  font: bold clamp(12px, 2.45vw, 18px)/1.18 var(--mono);
+  color: var(--bright);
+  white-space: pre;
+  margin: 1.1rem 0;
+  text-shadow: 0 0 2px #b4ff9d50, 0 0 12px #8dff7555;
+}
+.prompt { color: var(--bright); margin: 0 0 .8rem; overflow-wrap: anywhere; }
+.prompt > span:first-child { color: var(--muted); }
+h1, h2, h3 { font-size: inherit; margin: 0; }
+.intro h1 { font-size: 1.1rem; font-weight: bold; margin-bottom: .55rem; color: var(--bright); }
+.intro > p:not(.prompt) { max-width: 65ch; margin: .3rem 0 .9rem; }
+.article { padding: 0; max-width: 90ch; }
+.back-link { font-size: .85rem; }
+.article-header { padding: 0 0 1rem; border-bottom: 1px dashed var(--border); }
+.article-header h1 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.35; color: var(--bright); margin: .5rem 0; }
+.article-header p { color: var(--muted); margin: .5rem 0 0; }
+.article-body { margin-top: 1.5rem; overflow-wrap: break-word; }
+.article-body h2 { font-size: 1.25rem; color: var(--bright); margin: 2rem 0 .75rem; }
+.article-body h3 { font-size: 1.05rem; margin: 1.5rem 0 .6rem; }
+.article-body p { margin: 1rem 0; }
+.article-body img { max-width: 100%; height: auto; }
+.article-body pre { overflow-x: auto; padding: 1rem; border: 1px solid var(--border); text-shadow: none; }
+.article-body code { font-family: var(--mono); font-size: .9em; }
+.article-body blockquote { border-left: 2px solid var(--border); padding-left: 1rem; margin-left: 0; color: var(--muted); }
+.article-body table { border-collapse: collapse; max-width: 100%; }
+.article-body th, .article-body td { padding: .4rem .6rem; border: 1px solid var(--border); }
+
+@media (max-width: 480px) {
+  body { font-size: 14px; }
+  .site-shell { padding: 1.25rem 1rem; }
+  .terminal-banner nav { gap: .3rem .75rem; }
+  .ascii-logo { font-size: clamp(12px, 3.7vw, 16px); }
+}
+/* Weather already has cached per-glyph blur. Avoid filtering the entire
+   animated viewport every frame; soften only the stationary terminal. */
+/* purgecss start ignore */
+body:has(> .crt-aura.weather-active)::before { display: none; }
+body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur)); }
+@media (prefers-contrast: more) {
+  body:has(> .crt-aura.weather-active) .site-shell { filter: none; }
+}
+/* purgecss end ignore */
+
+/* Optional, extremely low-amplitude phosphor fluctuation. No flashing. */
+@keyframes crt-flicker {
+  0%, 48%, 51%, 100% {
+    backdrop-filter: blur(var(--crt-blur)) brightness(1);
+  }
+  49%, 50% {
+    backdrop-filter: blur(var(--crt-blur)) brightness(.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+  .crt-aura svg { opacity: .6; }
+}
+@media (prefers-contrast: more) {
+  body::before, body::after, .crt-aura { display: none; }
+  body, .ascii-logo { text-shadow: none; }
+  :root { --dim: #9be88d; --muted: #bbffa7; }
+}
+
+
+/* The whole document is terminal scrollback. Commands load on first interaction. */
+.web-shell { flex: 1; min-width: 0; }
+.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button) { font: inherit; color: var(--bright); background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
+.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):hover { background: var(--phosphor); color: var(--screen); text-shadow: none; }
+.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):disabled { opacity: .5; cursor: wait; }
+.shell-hint, .shell-status { color: var(--muted); font-size: .78rem; margin: .2rem 0 .6rem; }
+.shell-hint button { text-decoration: underline; text-underline-offset: .2em; }
+.shell-status:empty { display: none; }
+.shell-output { overflow-wrap: anywhere; }
+.shell-output:empty { display: none; }
+.shell-output > pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .85rem; margin: .5rem 0; }
+.shell-entry { margin: 0 0 1.7rem; }
+.shell-output .shell-error { color: var(--muted); }
+.shell-list { list-style: none; padding: 0; margin: 0; }
+.shell-count { margin: 0; color: var(--muted); font-size: .85rem; }
+.shell-row { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; font-size: .85rem; padding: .15rem 0; }
+.shell-row a, .shell-row button { overflow-wrap: anywhere; text-align: left; }
+.shell-row span { color: var(--muted); font-size: .78rem; }
+/* An executed command must occupy precisely the same row as the live input. */
+.shell-form, .shell-output .shell-echo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: .5rem;
+  padding: .45rem 0;
+  max-width: 100ch;
+  margin: 0;
+  font: inherit;
+}
+.shell-prompt { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.shell-form input, .shell-output .shell-command {
+  min-width: 0;
+  padding: .15rem 0;
+  color: var(--bright);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.75;
+  letter-spacing: inherit;
+  font-variant-ligatures: none;
+  text-shadow: inherit;
+}
+.shell-input-cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.75;
+  font-variant-ligatures: none;
+}
+.shell-form input {
+  display: block;
+  width: 100%; border: 0; border-radius: 0;
+  padding-inline-end: 1ch;
+  appearance: none; -webkit-appearance: none;
+  background: transparent; caret-color: var(--bright);
+}
+.shell-output .shell-command { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shell-form input::placeholder { color: var(--dim); opacity: .7; }
+.shell-form input:focus { outline: none; }
+/* The input retains native editing, IME and selection. This decorative cell
+   mirrors its caret position; the native caret is hidden only when it can
+   be represented accurately. */
+.shell-caret-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  font: inherit;
+  font-variant-ligatures: inherit;
+}
+.shell-cursor {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  width: 1ch;
+  height: 1.25em;
+  pointer-events: none;
+  white-space: pre;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.25;
+  text-shadow: none;
+  color: var(--screen);
+  background: var(--bright);
+  box-shadow: 0 0 5px #a6ff8a55;
+}
+/* purgecss start ignore */
+.shell-input-cell.cursor-active input:focus { caret-color: transparent; }
+.shell-input-cell.cursor-active .shell-cursor {
+  display: block;
+  animation: shell-cursor-blink 1s step-end infinite;
+}
+.shell-input-cell.cursor-idle .shell-cursor {
+  display: block;
+  background: transparent;
+  color: transparent;
+  border: 1px solid var(--bright);
+  box-shadow: none;
+}
+@keyframes shell-cursor-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-input-cell.cursor-active .shell-cursor { animation: none; }
+}
+/* purgecss end ignore */
+/* Keep a submit target for assistive technology without adding visual chrome. */
+.shell-submit { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 480px) {
+  .shell-row { display: block; }
+  .shell-row span { display: block; }
+}
