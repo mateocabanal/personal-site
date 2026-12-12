@@ -1,4 +1,4 @@
-import { createRenderer } from "./engine.ts";
+import { createRenderer, type RendererOptions } from "./engine.ts";
 import { BUILTINS, currentName, getPreset, WEATHER_TYPES, type Preset } from "./presets.ts";
 import { createTideLayer } from "./pixels.ts";
 import { scenes } from "./scene.ts";
@@ -10,10 +10,9 @@ function mount(host: HTMLElement) {
   let cleanup: (() => void) | undefined;
   let active: { name: string; pane: HTMLDivElement; renderer: ReturnType<typeof createRenderer> } | undefined;
   let finishFade: (() => void) | undefined;
-  let makeWeather = createTideLayer;
   let revision = 0;
 
-  function show(name: string, scene: Preset) {
+  function show(name: string, scene: Preset, options: RendererOptions) {
     finishFade?.();
     const previous = active;
     const pane = document.createElement("div");
@@ -23,7 +22,7 @@ function mount(host: HTMLElement) {
     if (previous) host.append(pane);
     else host.replaceChildren(pane);
     const renderer = createRenderer(pane, scene, {
-      createWeatherLayer: layer => makeWeather(layer),
+      ...options,
       deferDraw: !!previous,
     });
     active = { name, pane, renderer };
@@ -49,15 +48,20 @@ function mount(host: HTMLElement) {
     const name = selection?.name ?? currentName();
     if (active?.name === name && Object.hasOwn(BUILTINS, name)) return;
     const scene = selection?.preset ?? getPreset(name);
-    // The default sky and water don't need the rain, snow or galaxy modules.
+    // Tide mounts synchronously. Load additional renderers only when a
+    // selected scene actually uses them, including mixed, saved presets.
+    const options: RendererOptions = { createWeatherLayer: createTideLayer };
     if (scene.layers.some(l => l.type !== "tide" && WEATHER_TYPES.includes(l.type))) {
-      makeWeather = (await import("./weather.ts")).createWeatherLayer;
+      options.createWeatherLayer = (await import("./weather.ts")).createWeatherLayer;
+    }
+    if (scene.layers.some(l => l.type !== "particles" && !WEATHER_TYPES.includes(l.type))) {
+      options.createVectorLayer = (await import("./vectors.ts")).createVectorLayer;
     }
     const layout = name === "galaxy" ? await import("./galaxy-layout.ts") : undefined;
     if (token !== revision) return;
     cleanup?.();
     cleanup = undefined;
-    const renderer = show(name, scene);
+    const renderer = show(name, scene, options);
     host.dataset.preset = scene.speed && scene.layers.some(l => l.enabled) ? name : "still";
     if (layout) {
       const disk = scenes.get(host)?.weather[0]?.disk;

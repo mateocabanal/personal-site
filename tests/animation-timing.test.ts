@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createVectorLayer } from "../backgrounds/vectors.ts";
 import { createRenderer } from "../backgrounds/engine.ts";
 import { particlePath } from "../backgrounds/particles.ts";
 import { BUILTINS, defaultName, getPreset, normalize } from "../backgrounds/presets.ts";
@@ -59,7 +60,7 @@ test("the renderer follows every display frame and excludes time spent suspended
   } as unknown as HTMLElement;
   let frames = 0;
   const legacy = normalize({ ...BUILTINS.tide, fps: 24 });
-  const renderer = createRenderer(host, legacy, { createWeatherLayer, onFrame: () => frames++ });
+  const renderer = createRenderer(host, legacy, { createWeatherLayer, createVectorLayer, onFrame: () => frames++ });
   // A pane can mount before layout. Stretching a 1x1 Tide frame paints the
   // whole viewport green, so the first draw must wait for a real size.
   assert.equal(frames, 0);
@@ -130,7 +131,7 @@ test("the renderer follows every display frame and excludes time spent suspended
   // Blending skips the redundant synchronous draw, but a paused scene
   // still needs its static frame even when no RAF will arrive.
   const previous = frames;
-  const incoming = createRenderer(host, BUILTINS.tide, { createWeatherLayer, deferDraw: true, onFrame: () => frames++ });
+  const incoming = createRenderer(host, BUILTINS.tide, { createWeatherLayer, createVectorLayer, deferDraw: true, onFrame: () => frames++ });
   assert.equal(frames, previous);
   frame(wallTime + 100);
   assert.ok(scenes.get(host)!.stars?.length);
@@ -139,4 +140,20 @@ test("the renderer follows every display frame and excludes time spent suspended
   assert.equal(frames, previous + 2);
   assert.equal(pending.size, 0);
   incoming.destroy();
+
+  // An animated layer reuses its frame state without mutating the preset.
+  // Seeking in either direction always interpolates from the original keys.
+  const preset = normalize({ ...BUILTINS.tide, duration: 10 });
+  const sky = preset.layers[0];
+  sky.keys.x = [{t: 0, v: 500}, {t: 1, v: 900}];
+  const keyed = createRenderer(host, preset, { createWeatherLayer });
+  for (const [time, x] of [[0, 500], [5, 700], [7.5, 837.5], [2.5, 562.5], [10, 500]]) {
+    keyed.seek(time);
+    const expected: Point[] = [];
+    particlePath({ ...sky, x }, time, expected);
+    assert.deepEqual(scenes.get(host)!.stars, expected);
+  }
+  assert.equal(sky.x, 800);
+  keyed.destroy();
+  assert.equal(pending.size, 0);
 });

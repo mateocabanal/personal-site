@@ -9,7 +9,7 @@
   },
   "scripts": {
     "serve": "lume build -s",
-    "build": "tsc --noEmit && lume build",
+    "build": "tsc --noEmit && lume build && node tests/production.ts",
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.ts"
   },
@@ -29,7 +29,6 @@
     "@lumeland/plugin-metas": "^1.0.0",
     "@lumeland/plugin-minify-html": "^1.0.0",
     "@lumeland/plugin-nav": "^1.0.0",
-    "@lumeland/plugin-og-images": "^1.0.0",
     "@lumeland/plugin-pagefind": "^1.0.0",
     "@lumeland/plugin-prism": "^1.0.0",
     "@lumeland/plugin-purgecss": "^1.0.1",
@@ -47,6 +46,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@webgpu/types": "^0.1.74",
+    "rollup": "^4.70.2",
     "typescript": "^6"
   }
 }

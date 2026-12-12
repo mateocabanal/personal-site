@@ -28,12 +28,8 @@ jobs:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
       - run: bun run test
-      - run: bun run build
-      - name: Check generated site
-        run: |
-          test -s _site/index.html
-          test -s _site/shell/posts.json
-          test -s _site/shell-loader.js
+      - name: Build and verify the Pages artifact
+        run: bun run build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

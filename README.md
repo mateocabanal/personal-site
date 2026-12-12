@@ -14,7 +14,7 @@ Lume 4 + TypeScript + MDX + SSX (TSX). Run `bun install` and `bun run serve` wit
 
 The production build inlines and minifies the site, transition and Prism stylesheets
 on pages that use them when each file is at most 16 KiB. Local serve mode keeps separate
-stylesheets for live reload. The layout preloads the default Vérité font and
+stylesheets for live reload. The layout preloads the default Vérité WOFF2 font and
 matches the fallback's column width to its 8×16 grid.
 
 ## GitHub Pages
@@ -106,7 +106,7 @@ host filesystem or execute code. No additional dependencies are required.
 
 ## TypeScript development
 
-All authored executable code uses TypeScript (or TSX for page templates). Run `bun run check` for strict whole-project type checking; `bun run build` also runs this check before generating the site. Lume transpiles explicitly published browser modules into ordinary ES2022 JavaScript before Terser minifies them; the existing public .js URLs and native dynamic imports are retained. The browser never receives TypeScript, compiler libraries, or type declarations. Use explicit `.ts` extensions in source imports and `import type` for types.
+All authored executable code uses TypeScript (or TSX for page templates). Run `bun run check` for strict whole-project type checking; `bun run build` also runs this check before generating the site. Lume transpiles browser modules to ES2022. Production builds use Rollup before Terser to combine startup code and preserve lazy imports. Local serve mode keeps individual modules for live reload. The browser never receives TypeScript, compiler libraries, or type declarations. Use explicit `.ts` extensions in source imports and `import type` for types.
 
 ## Adding shell utilities
 
@@ -374,7 +374,7 @@ effects and the galaxy load on demand.
 | `backgrounds/presets.ts` | Built-in scenes, layer schema and validation |
 | `backgrounds/library.ts` | Published custom presets and default |
 | `backgrounds/engine.ts` | Multi-layer renderer and compositing |
-| `backgrounds/patterns.ts` | SVG procedural effects |
+| `backgrounds/vectors.ts` and `backgrounds/patterns.ts` | On-demand SVG procedural effects |
 | `backgrounds/weather.ts` | Matrix columns, saved ASCII streams and glass effects |
 | `backgrounds/fronts.ts` | Weather cycle, intensity and ice rebounds |
 | `backgrounds/rain.ts` | Falling drops, banner impacts and puddle ripples |
@@ -462,8 +462,7 @@ reactive spiral arms in green and lavender. Reduced-motion preferences
 pause animation, increased contrast hides the background, and hidden tabs
 suspend animation. The terminal keeps its usual phosphor color for reading.
 
-The production build emits separate minified modules under
-`_site/backgrounds/`; type declarations are not published.
+The initial `startup.js` contains Tide, the font preference and the prompt loader. WebGPU loads separately on supported browsers. The vector renderer, other weather effects, terminal session and utilities load on demand. The build parses the minified JavaScript and checks an 18 KiB gzip budget for startup including WebGPU.
 
 ## Display styling
 

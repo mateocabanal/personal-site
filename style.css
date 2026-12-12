@@ -1,7 +1,7 @@
 /* Rendition Vérité 8×16, from VileR's Oldschool PC Font Pack (CC BY-SA 4.0). */
 @font-face {
   font-family: "Verite";
-  src: url("/fonts/verite.woff") format("woff");
+  src: url("/fonts/verite.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;

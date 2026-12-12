@@ -7,8 +7,8 @@ interface FontSpec {
 }
 const fonts = {
   verite: {label: "Rendition Vérité 8×16 (default)", size: 16},
-  "ibm-vga9": {label: "IBM VGA 9×16", size: 16, regular: "ibm-vga9.woff"},
-  "ati-vga": {label: "ATI 8×16", size: 16, regular: "ati-vga.woff"},
+  "ibm-vga9": {label: "IBM VGA 9×16", size: 16, regular: "ibm-vga9.woff2"},
+  "ati-vga": {label: "ATI 8×16", size: 16, regular: "ati-vga.woff2"},
 } satisfies Record<string, FontSpec>;
 export type FontName = keyof typeof fonts;
 export const fontNames = Object.keys(fonts) as FontName[];
