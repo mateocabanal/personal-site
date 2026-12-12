@@ -24,6 +24,8 @@ export function createFileSystem(index: ShellIndex, displays: Iterable<string>, 
   function path(value = ".") {
     if (value === "~") value = "/";
     else if (value.startsWith("~/")) value = value.slice(1);
+    // Let "ls projects" and "open projects/bjit" work from article pages too.
+    else if (directories.has("/" + value.split("/", 1)[0])) value = "/" + value;
     const parts = (value.startsWith("/") ? value : `${cwd}/${value}`).split("/");
     const resolved = [];
     for (const part of parts) {

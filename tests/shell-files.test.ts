@@ -66,10 +66,16 @@ test("the shell resolves and completes each directory independently", async () =
   assert.equal(fs.existing("other"), "/projects/other.md");
   fs.changeDirectory("projects");
   assert.equal(fs.cwd, "/projects");
+  assert.equal(fs.existing("projects"), "/projects");
   assert.equal(fs.existing("demo"), "/projects/demo.md");
   assert.equal(fs.existing("../posts/demo"), "/posts/demo.md");
   assert.equal(fs.articles.get(fs.existing("~/projects/other.md"))?.url, "/tools/other/");
   assert.throws(() => fs.existing("/posts/other"), /no such page/);
+  fs.changeDirectory("/posts");
+  assert.equal(fs.existing("projects"), "/projects");
+  assert.equal(fs.existing("projects/other"), "/projects/other.md");
+  assert.deepEqual(fs.completions("projects/"), ["projects/other.md", "projects/demo.md"]);
+  assert.equal(fs.cwd, "/posts");
 });
 
 test("an empty projects directory can be listed and entered", async () => {

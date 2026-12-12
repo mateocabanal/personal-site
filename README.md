@@ -76,8 +76,8 @@ Press Enter to run a command. The input has no visible submit button or underlin
 Use Tab to complete names and the arrow keys to recall commands.
 
 The homepage starts with `cat banner.txt`, `ls posts` and `ls projects`.
-These commands also seed the history. The banner shortcuts `posts` and
-`projects` list their directories from anywhere. Run `about` to read the
+These commands also seed the history. The Projects button runs `ls /projects`.
+You can type `ls projects` or `projects` from any page. Run `about` to read the
 introduction or `font` to browse fonts. `clear` (or Ctrl+L) clears everything above
 the prompt. Use `cat /banner.txt` to restore the navigation bar.
 
@@ -100,8 +100,9 @@ name to select one, for example `open /projects/emulator`. A bare filename
 checks the current directory first, then posts, then projects.
 
 A small loader is included on each page. The command handler and generated
-`/shell/posts.json` index load only when the prompt is focused or used. The index
-lists filenames. The shell fetches and caches text on the first read. Article bodies
+`/shell/posts.json` index load only when the prompt is focused or used. Production
+pages use content hashes in the module and index URLs so returning visitors
+get updated commands and listings. The shell caches text on the first read. Article bodies
 load on demand. The index uses generated page URLs, including custom
 permalinks, and excludes drafts from production. Article pages show the formatted article
 as `cat` output and start the prompt in `/posts` or `/projects`. Terminal history lasts for the current page.

@@ -21,7 +21,9 @@ function words(text: string) {
 }
 
 export async function mountShell(root: HTMLElement) {
-  const response = await fetch(new URL("./shell/posts.json", import.meta.url));
+  const index = new URL("./shell/posts.json", import.meta.url);
+  if (root.dataset.indexVersion) index.searchParams.set("v", root.dataset.indexVersion);
+  const response = await fetch(index);
   if (!response.ok) throw new Error("Shell index unavailable");
   const form = root.querySelector<HTMLFormElement>(":scope > .shell-form")!;
   const input = form.querySelector<HTMLInputElement>("input")!;

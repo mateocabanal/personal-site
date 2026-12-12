@@ -3,7 +3,10 @@ import type Site from "@lumeland/core/site.ts";
 import { rollup } from "rollup";
 
 // Bundle Lume's transpiled modules, including the generated command registry.
-// Keep the entry paths used by import.meta.url and the worker stable.
+// Rollup puts each chunk's hash in every import, including lazy imports back
+// into startup.js. Two different URLs would run the startup handlers twice.
+const versionQuery = "?v=[hash:12]";
+
 export default function browserBundles() {
   return (site: Site) => site.process([".js"], async (pages, allPages) => {
     const modules = new Map(pages.map(page => [page.outputPath, page.text]));
@@ -28,8 +31,9 @@ export default function browserBundles() {
     try {
       const { output } = await bundle.generate({
         format: "es",
-        entryFileNames: chunk => chunk.facadeModuleId!.slice(1),
-        chunkFileNames: chunk => chunk.facadeModuleId?.slice(1) ?? "[name].js",
+        hashCharacters: "hex",
+        entryFileNames: chunk => chunk.facadeModuleId!.slice(1) + versionQuery,
+        chunkFileNames: chunk => (chunk.facadeModuleId?.slice(1) ?? "[name].js") + versionQuery,
         minifyInternalExports: false,
         hoistTransitiveImports: false,
         // Group shared code first so focusing the prompt or waking the pet
@@ -44,8 +48,24 @@ export default function browserBundles() {
       for (let i = allPages.length - 1; i >= 0; i--) {
         if (sources.has(allPages[i].outputPath)) allPages.splice(i, 1);
       }
+      // The query belongs to the browser URL only. Keep the actual Pages
+      // filenames stable for relative URLs and previously cached HTML.
+      const versions = new Map<string, string>();
       for (const chunk of output) {
-        if (chunk.type === "chunk") (await site.getOrCreatePage("/" + chunk.fileName)).text = chunk.code;
+        if (chunk.type !== "chunk") continue;
+        const [file, hash] = chunk.fileName.split("?v=");
+        versions.set(file, hash);
+        (await site.getOrCreatePage("/" + file)).text = chunk.code;
+      }
+      // These two entry points are loaded outside Rollup's import graph.
+      const startup = versions.get("startup.js");
+      const shell = versions.get("site-shell.js");
+      if (!startup || !shell) throw new Error("Missing terminal bundle version");
+      for (const page of allPages) {
+        if (!page.isHTML) continue;
+        const doc = page.document;
+        doc.querySelector('script[src="/startup.js"]')?.setAttribute("src", "/startup.js?v=" + startup);
+        doc.querySelector(".web-shell")?.setAttribute("data-shell-version", shell);
       }
     } finally {
       await bundle.close();

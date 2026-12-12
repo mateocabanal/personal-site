@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Page } from "@lumeland/core/file.ts";
 import type Site from "@lumeland/core/site.ts";
 import { collections } from "../shell/base.ts";
@@ -49,8 +50,13 @@ export default function siteShell() {
       index[name] = articles(pages, type);
       for (const article of index[name]) filenames.set(article.url, article.file);
     }
+    // A new project can change the index without changing any JavaScript.
+    const json = JSON.stringify(index);
+    const version = createHash("sha256").update(json).digest("hex").slice(0, 12);
+    (await site.getOrCreatePage("/shell/posts.json")).text = json;
     // Share exact virtual filenames with the static transcript, including collisions.
     for (const page of pages) {
+      page.document.querySelector(".web-shell")?.setAttribute("data-index-version", version);
       const file = filenames.get(page.data.url);
       const command = page.document.querySelector("[data-shell-article-command]");
       if (file && command) {
@@ -63,6 +69,5 @@ export default function siteShell() {
         if (target) link.textContent = target;
       }
     }
-    (await site.getOrCreatePage("/shell/posts.json")).text = JSON.stringify(index);
   });
 }

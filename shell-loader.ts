@@ -1,6 +1,7 @@
 const root = document.querySelector<HTMLElement>(".web-shell");
 
 if (root) {
+  const shellVersion = root.dataset.shellVersion;
   const form = root.querySelector<HTMLFormElement>(":scope > .shell-form")!;
   const input = form.querySelector<HTMLInputElement>("input")!;
   const output = root.querySelector<HTMLElement>(":scope > .shell-output")!;
@@ -104,6 +105,7 @@ if (root) {
     if (!session) {
       status.textContent = "loading commands…";
       const url = new URL("./site-shell.js", import.meta.url);
+      if (shellVersion) url.searchParams.set("v", shellVersion);
       if (attempts++) url.searchParams.set("retry", String(attempts));
       session = import(url.href)
         .then(module => module.mountShell(root))

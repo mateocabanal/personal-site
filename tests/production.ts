@@ -1,20 +1,19 @@
 // Run against the final, minified Pages artifact, before uploading it.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { Page } from "@lumeland/core/file.ts";
 import { parseAst } from "rollup/parseAst";
 
 const root = "_site";
 const read = (name: string) => readFileSync(join(root, name), "utf8");
 const html = read("index.html");
-assert.match(html, /<script\b[^>]*\bsrc=["']?\/startup\.js\b/);
 assert.match(html, /href=["']?\/fonts\/verite\.woff2\b/);
 const index = JSON.parse(read("shell/posts.json"));
 assert.ok(Array.isArray(index.files) && Array.isArray(index.posts) && Array.isArray(index.projects));
-const banner = html.match(/<nav\b[^>]*terminal-banner[^>]*>.*?<\/nav>/s)?.[0] ?? "";
-assert.match(banner, /data-shell-command=["']?projects\b/);
-assert.doesNotMatch(banner, /\[ (about|fonts) \]/);
+const indexVersion = createHash("sha256").update(read("shell/posts.json")).digest("hex").slice(0, 12);
 
 const files = new Set(readdirSync(root, { recursive: true, encoding: "utf8" }));
 for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js", "backgrounds/webgpu.js",
@@ -22,18 +21,46 @@ for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js", "backg
   assert.ok(files.has(asset), `Missing ${asset}`);
 }
 
+// Modules are evaluated once per URL. A lazy import of a second startup URL
+// registers the shell twice, even if the scripts have identical contents.
+const versions = new Map<string, string>();
+function checkModule(source: string, importer: string) {
+  const [path, version] = source.split("?v=");
+  const file = path.startsWith("/") ? path.slice(1) : join(dirname(importer), path);
+  assert.ok(files.has(file), `Missing ${source} imported by ${importer}`);
+  assert.match(version ?? "", /^[a-f0-9]{12}$/, `Unversioned ${source} in ${importer}`);
+  if (versions.has(file)) assert.equal(versions.get(file), version, `Conflicting URLs for ${file} in ${importer}`);
+  versions.set(file, version);
+}
+
 for (const file of files) {
+  if (file.endsWith(".html")) {
+    const page = Page.create({ url: "/" + file, content: read(file) });
+    const doc = page.document;
+    const shell = doc.querySelector(".web-shell");
+    if (file === "index.html" || shell) {
+      assert.ok(shell, `Missing terminal on ${file}`);
+      const startup = doc.querySelector('script[src^="/startup.js?"]')?.getAttribute("src");
+      assert.ok(startup, `Missing versioned startup script on ${file}`);
+      checkModule(startup, file);
+      checkModule("/site-shell.js?v=" + shell.getAttribute("data-shell-version"), file);
+      assert.equal(shell.getAttribute("data-index-version"), indexVersion, file);
+      const banner = shell.querySelector(".terminal-banner")!;
+      assert.equal(banner.querySelector('a[href="/#projects"]')?.getAttribute("data-shell-command"), "ls /projects", file);
+      assert.doesNotMatch(banner.textContent, /\[ (about|fonts) \]/);
+    }
+  }
   if (!file.endsWith(".js")) continue;
   // A minifier can report a warning and still exit successfully.
-  const program = parseAst(read(file));
+  const code = read(file);
+  const program = parseAst(code);
   for (const node of program.body) {
     if (node.type !== "ImportDeclaration") continue;
     assert.notEqual(file, "startup.js", "Initial module must load without an import waterfall");
     const source = String(node.source.value);
-    if (source.startsWith(".")) {
-      assert.ok(files.has(join(dirname(file), source)), `Missing ${source} imported by ${file}`);
-    }
+    if (source.startsWith(".")) checkModule(source, file);
   }
+  for (const [, source] of code.matchAll(/\bimport\(["'](\.[^"']+)["']\)/g)) checkModule(source, file);
 }
 
 // Count both requests for the default scene, even on browsers without WebGPU.
