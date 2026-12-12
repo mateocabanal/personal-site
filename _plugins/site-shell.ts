@@ -1,8 +1,10 @@
 import type Site from "@lumeland/core/site.ts";
 
-// Only publish the small index. Article bodies load when someone runs `cat`.
+const fileRoot = "/shell/files";
+
+// The shell only needs names for ls and completion. Bodies load on demand.
 export default function siteShell() {
-  return (site: Site) => site.process([".html"], async pages => {
+  return (site: Site) => site.copy(fileRoot).process([".html"], async pages => {
     if (!pages.some(page => page.document.querySelector(".web-shell"))) return;
     const used = new Set<string>();
     const posts = pages.filter(page => page.data.type === "post")
@@ -39,9 +41,16 @@ export default function siteShell() {
         if (target) link.textContent = target.file;
       }
     }
-    const home = pages.find(page => page.data.url === "/");
-    const about = Array.from(home?.document.querySelectorAll(".intro h1, .intro > p:not(.prompt)") ?? [])
-      .map(element => element.textContent?.trim()).filter(Boolean).join("\n\n");
-    (await site.getOrCreatePage("/shell/posts.json")).text = JSON.stringify({ about, posts });
+    const prefix = fileRoot + "/";
+    const files = site.files.filter(file => file.outputPath.startsWith(prefix))
+      .map(file => file.outputPath.slice(prefix.length)).sort((a, b) => a.localeCompare(b));
+    for (const name of files) {
+      if (name === "banner.txt" || name === "posts") throw new Error(`Reserved shell filename: ${name}`);
+      // File rows run an unquoted cat command and Tab completes one token.
+      if (!/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(name)) {
+        throw new Error(`Invalid shell filename: ${name}. Use a single name with letters, numbers, dots, underscores or hyphens.`);
+      }
+    }
+    (await site.getOrCreatePage("/shell/posts.json")).text = JSON.stringify({ files, posts });
   });
 }

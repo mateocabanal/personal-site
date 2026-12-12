@@ -1,0 +1,47 @@
+/* Keep the text grid stationary, including during command entry and recall. */
+/* purgecss start ignore */
+@media screen and (prefers-reduced-motion: no-preference) and (not (prefers-contrast: more)) and (not (forced-colors: active)) {
+  @view-transition { navigation: auto; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(root) { animation-duration: 180ms; }
+
+  html { scroll-behavior: smooth; }
+  .web-shell { transition: opacity 200ms ease-out; }
+  :root:active-view-transition .web-shell { transition: none; }
+  .terminal-banner, .article-body pre { transition: border-color 160ms ease-out; }
+  .terminal-banner:is(:hover, :focus-within),
+  .article-body pre:is(:hover, :focus-within) { border-color: var(--dim); }
+
+  /* Flip the ink as the highlight passes half strength. Interpolating both
+     colors together would briefly erase the label. */
+  a, button[data-shell-command] {
+    transition: background-color 120ms ease, color 0s 35ms, box-shadow 140ms ease-out;
+  }
+  :is(a, button[data-shell-command]):hover {
+    box-shadow: 0 0 7px rgb(155 232 141 / .18);
+  }
+  .web-shell :is(a, button[data-shell-command]):active {
+    background-color: var(--bright);
+    color: var(--screen);
+    transition-duration: 45ms, 0s, 45ms;
+    transition-delay: 0s;
+  }
+  .shell-form > .shell-prompt, .shell-row span { transition: color 140ms ease-out; }
+  .shell-form:focus-within > .shell-prompt,
+  .shell-row :is(a, button):is(:hover, :focus-visible) + span { color: var(--phosphor); }
+
+  /* Only newly inserted results fade in. The echoed command replaces the
+     input at full brightness, and existing scrollback never replays. */
+  .shell-output > :not(.shell-entry, .shell-echo) { transition: opacity 150ms ease-out; }
+  .shell-status { transition: opacity 120ms ease-out 60ms; }
+  @starting-style {
+    .web-shell { opacity: .72; }
+    .shell-output > :not(.shell-entry, .shell-echo) { opacity: .52; }
+    .shell-status { opacity: 0; }
+  }
+
+  /* The incoming scene paints an opaque sky over the moving outgoing one. */
+  .crt-aura > div + div { animation: scene-in 280ms cubic-bezier(.3, 0, .2, 1); }
+  @keyframes scene-in { from { opacity: 0; } }
+}
+/* purgecss end ignore */

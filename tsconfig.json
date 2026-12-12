@@ -4,10 +4,26 @@
     "module": "NodeNext",
     "jsx": "react-jsx",
     "jsxImportSource": "@lumeland/ssx",
-    "allowJs": true,
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
-    "noEmit": true
-  }
+    "noEmit": true,
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "@webgpu/types"
+    ],
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "exclude": [
+    "node_modules",
+    "_site",
+    "_cache"
+  ]
 }

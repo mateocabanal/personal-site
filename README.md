@@ -1,18 +1,48 @@
 # Personal website
 
-Lume 4 + MDX + SSX (TSX). Run `bun install` and `bun run serve` with Node.js 24+ available on PATH.
+Lume 4 + TypeScript + MDX + SSX (TSX). Run `bun install` and `bun run serve` with Node.js 24+ available on PATH.
 
 `bun run build` generates the static site in `_site/`. Deploy only that directory.
 
-- Prism highlights fenced code at build time. the dark Prism Tomorrow stylesheet is attached only to pages containing highlighted tokens.
+- Prism highlights fenced code at build time. The custom phosphor/lavender/amber theme in `_includes/styles/prism-phosphor.css` is emitted as `/assets/prism.css` and attached only to pages containing highlighted tokens.
 - KaTeX renders at build time; its CSS and WOFF2 fonts are emitted only if rendered math exists, and only math pages link its stylesheet.
 - Pagefind indexes the site at build time. Use `<pagefind-searchbox></pagefind-searchbox>` or the Pagefind modal components to enable automatic UI loading. For a custom search UI, use `data-pagefind-search` on an HTML element or explicitly reference a `/pagefind/` asset from a script or stylesheet link. Otherwise generated search assets are omitted from clean production builds.
 - Set `LUME_GOOGLE_FONTS` to a valid Google Fonts stylesheet URL to self-host Google fonts.
-- Add `favicon.svg` at the root to enable favicon generation.
+- Lume generates the tab and Apple touch icons from `favicon.svg`.
 - Lume CMS is available in local serve mode only.
 - PurgeCSS runs after Sass and UnoCSS; add safelist entries for runtime-generated class names as needed. Vendor CSS is preserved separately.
 
-Before deployment, configure the real site URL (for example with Lume's `--location` option), add a document layout and run the HTML validator.
+The production build inlines and minifies the site, transition and Prism stylesheets
+on pages that use them when each file is at most 16 KiB. Local serve mode keeps separate
+stylesheets for live reload. The layout preloads the default Vérité font and
+matches the fallback's column width to its 8×16 grid.
+
+## GitHub Pages
+
+Production builds target [https://mateocabanal.ca/](https://mateocabanal.ca/)
+at the domain root. Lume uses the local server URL for `bun run serve`.
+
+[Deploy to GitHub Pages](.github/workflows/pages.yml) runs on pushes to
+`main` and can be run manually from Actions on `main`. It installs from
+`bun.lock`, runs the tests and type-checked build, checks the generated files,
+and publishes only `_site/`. Run the same build locally with these commands.
+
+```sh
+bun install --frozen-lockfile
+bun run test
+bun run build
+```
+
+In [Settings → Pages](https://github.com/mateocabanal/personal-site/settings/pages),
+use **GitHub Actions** as the source and `mateocabanal.ca` as the custom domain.
+This workflow doesn't need a `CNAME` file.
+
+After the first successful deployment, replace the existing Cloudflare apex
+(`@`) A record with four DNS-only A records, one for each of
+[GitHub's Pages addresses](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-an-apex-domain)
+(`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`).
+Once the DNS check passes and GitHub issues the certificate, turn on
+**Enforce HTTPS** in Settings → Pages.
 
 
 ## Writing
@@ -27,21 +57,33 @@ description: A short summary.
 ---
 ```
 
-The homepage automatically lists published entries in reverse chronological order. The shared TSX layout handles the article heading, navigation and styles. Set `draft: true` to exclude a post from production. The site uses native CSS and system fonts, with a phosphor-green CRT theme.
+The homepage automatically lists published entries in reverse chronological order. The shared TSX layout handles the article heading, navigation and styles. Set `draft: true` to exclude a post from production. The site uses native CSS and self-hosted fonts, with a phosphor-green CRT theme.
 
 
 ## Website terminal
 
 The entire page is one terminal transcript with a small, browser-side command prompt. It supports
-`help`, `ls`, `cd`, `pwd`, `cat`, `open`, `posts`, `about`, `clear`, and `history`.
+`help`, `ls`, `cd`, `pwd`, `cat`, `open`, `posts`, `about`, `clear`, and `history` as base commands. Optional utilities such as `bg` and `echo` are loaded on demand.
 Press Enter to run a command. The input has no visible submit button or underline.
 Use Tab to complete names and the arrow keys to recall commands.
 
-The homepage starts with the static output of `cat banner.txt`, `cat about.txt`, and
-`ls posts`. The border, ASCII wordmark, navigation, introduction, and listings all belong
-to that scrollback. `clear` (or Ctrl+L) clears everything above the prompt. Use
-`cat banner.txt about.txt` to print the banner and introduction again. The initial
-commands also appear in command history. Scrolling uses the whole page.
+The homepage starts with `cat banner.txt` and `ls posts`. These two commands also
+seed the history. Run `about` or `cat about.txt`, or click **[ about ]** in the
+banner, to read the introduction. `clear` (or Ctrl+L) clears everything above
+the prompt. Use `cat /banner.txt` to restore the navigation bar.
+
+### Adding virtual files
+
+Put a UTF-8 text file directly in `shell/files/`, for example `shell/files/now.txt`.
+Rebuild with `bun run build` or refresh after the development server rebuilds.
+The shell lists it in `ls ~`, completes its name with Tab and reads it with
+`cat ~/now.txt` or `open ~/now.txt`. The opening transcript lives in
+`index.page.tsx` and stays the same when you add files.
+
+Use a filename starting with a letter or number, followed by letters, numbers,
+dots, underscores or hyphens. The shell reserves `banner.txt` for the navigation
+bar and `posts` for the generated directory. Files in `shell/files/` are public
+at the corresponding URL, even when they don't appear in the transcript.
 
 The virtual home contains `banner.txt`, `about.txt`, `README.txt`, and `posts/`. Published posts
 appear as virtual Markdown filenames. `cat` reads a post inside the terminal;
@@ -49,59 +91,396 @@ appear as virtual Markdown filenames. `cat` reads a post inside the terminal;
 when the blog is empty.
 
 A small loader is included on each page. The command handler and generated
-`/shell/posts.json` index load only when the prompt is focused or used. Article bodies
-load only when read with `cat`. The index uses generated page URLs, including custom
+`/shell/posts.json` index load only when the prompt is focused or used. The index
+lists filenames. The shell fetches and caches text on the first read. Article bodies
+load on demand. The index uses generated page URLs, including custom
 permalinks, and excludes drafts from production. Article pages show the formatted MDX article
 as `cat` output and start the prompt in `/posts`. Terminal history lasts for the current page.
 
 This is a site navigation UI, with no server shell, OS image, WebAssembly runtime, or
-terminal library. Typed commands and fetched article content are rendered as text; the
-banner and introduction replay their existing static markup. Commands cannot access the
+terminal library. Typed commands and fetched files render as plain text. The
+banner replays its static markup. Commands cannot access the
 host filesystem or execute code. No additional dependencies are required.
 
 
 
-## Animation Studio
+## TypeScript development
 
-Open `/animations/` or type `bg edit` in the website terminal. The editor uses the
-same renderer as the site (SVG for geometric effects; batched, cached Canvas2D ASCII sprites for rain and snow). The default is starfield, with discrete drifting particles. The curated presets
-are starfield, matrix (Phosphor storm), rain (Wind against the pane), snow (ASCII flakes), galaxy (3D ASCII Milky Way), terrain and still.
-The older waveform/contour primitives remain available in the editor.
+All authored executable code uses TypeScript (or TSX for page templates). Run `bun run check` for strict whole-project type checking; `bun run build` also runs this check before generating the site. Lume transpiles explicitly published browser modules into ordinary ES2022 JavaScript before Terser minifies them; the existing public .js URLs and native dynamic imports are retained. The browser never receives TypeScript, compiler libraries, or type declarations. Use explicit `.ts` extensions in source imports and `import type` for types.
 
-- Start from a preset and mix up to 12 layers: contour, wave, Lissajous, rings,
-  grid, particles, scanline, spiral, rain (matrix glyphs), rain3d, snow, galaxy, radar, terrain, circuit, life and fractal. Layers can be enabled, duplicated,
-  reordered and removed.
-- Adjust position, scale/radii, speed, phase, frequency, amplitude, colors,
-  stroke width, opacity, halo, bloom and the contour's spring parameters. Rain and
-  snow have independent depth, depth variation, wind, turbulence and focus blur;
-  rain additionally has glyph size and trail length/intensity, snow has flake glyph size.
-- Play, pause, scrub and restart the preview; keyframe selected numeric
-  properties with a loop duration. Each procedural shape continues its own
-  animation; the keyframes loop rather than resetting procedural phase.
-- Save named presets in local browser storage, import/export JSON, or choose
-  Use on site to apply a saved preset. Undo and redo are session-local.
-- To publish your own defaults and presets to everyone, choose a preset,
-  click Export site library, replace the repository's `animation-library.js`
-  with the exported data module, then rebuild. Nothing is written to the
-  server by a visitor. The source default is `starfield`.
+## Adding shell utilities
 
-Shell commands: `bg` or `bg list`, `bg <preset>`, `bg current`, `bg off`,
-`bg reset` (site default), `bg edit`. Preset names tab-complete. The choice is
-remembered on this browser across navigation. The editor's code and stylesheet
-are only requested on the studio page. No external dependencies or arbitrary
-code execution. Reduced motion stops animation; increased contrast hides the
-background on the blog. Animation pauses in hidden tabs.
+Create a TypeScript module directly under `shell/commands/`. For example,
+`shell/commands/greet.ts`:
 
-Rain and snow use a cached glyph atlas and aim for 60 FPS. Rain falls down a discrete character grid with straight paths, sharp unblurred heads and five progressively defocused/fading tail bands. Snowflakes retain a fixed 13-cell asterisk silhouette; every occupied cell independently cycles through ASCII characters. Rain cells likewise cycle through characters without changing their straight paths or trail blur. Both expose glyph morph strength and rate. Rain wind and slant variation only change straight path slope, not the curve.
+```ts
+// @command {"usage":"greet [name]","description":"greet a visitor"}
+import type { Command } from "../types.ts";
 
-Weather presets bypass the full-screen CRT backdrop filter and apply the same subtle blur to the terminal text only. This preserves sharp rain heads and avoids recompositing a blurred full viewport each frame. The static scanline texture remains; full-screen flicker is disabled while weather is active.
+export default {
+  execute(args, ctx) {
+    ctx.print("Hello, " + (args.join(" ") || "visitor") + "!");
+  },
+} satisfies Command;
+```
 
-The promoted rain preset uses the original Wind against the pane contender with slowly changing gusts. Every new streak samples the shared wind field at its spawn time; the angle stays constant until that streak respawns, preserving straight ASCII paths and deterministic scrubbing. The promoted preset uses nearly zero mean wind and a primary gust cycle of about 13 seconds, with coherent direction reversals across the three depth planes. Gust strength, primary/secondary angular rates and per-spawn variation are adjustable in the Animation Studio. The matrix preset is the original green Phosphor storm contender. The glass/condensation and original digital glyph rain layer types remain available in the editor.
+The lowercase filename (without `.ts`) is the command name. The first line
+is inert JSON metadata; it supplies the usage and description. Lume generates
+`_site/shell/commands.generated.js`, a registry of metadata and lazy import
+functions. The build never imports the utility implementation into Node.
+No manual registry entry, help text, autocomplete list, or asset registration
+is needed. Rebuild or save in serve mode, then refresh the browser and type
+`greet Mateo`. Use `help greet` for command-specific help.
 
-## Rain tournament
+Base commands live in `shell/base.ts` and load together when the shell mounts.
+Utilities are separate browser modules, requested only on execution (or explicit
+custom argument completion). Browser module caching avoids downloading a
+utility again on subsequent invocations. Names are resolved from the registry,
+not from arbitrary user-entered module paths.
 
-Type `bg tournament` or open `/animations/rain/` to compare six distinct rain scenes. The original cold window rain (fog reduced by 80%), drizzle, downpour, crosswind, condensation and phosphor storm compete in 15 round-robin matches. The two live renderers share the production animation engine. Votes (win = 1 point, draw = 0.5) are local; undo, pause, replay, solo inspection and terminal-overlay toggle are supported. Contender names are revealed with the final standings. Apply any contender as a new local preset or export the voting results as JSON. The tournament retains the original contender recipes for reproducibility. The published default remains starfield.
+`execute(args, ctx)` may be synchronous or asynchronous. The context exposes:
 
-Weather layers prefer WebGPU on supported secure origins: the existing cached glyph sprites are packed into GPU texture atlases and rendered as instanced quads, with premultiplied alpha blending. Canvas2D draws immediately while WebGPU initializes, and remains the fallback if the adapter/device is unavailable, lost or exceeds the bounded atlas budget. The WebGPU module loads only for weather layers; existing vector effects continue to use SVG. The promoted rain preset uses a pure black background; the historical crosswind tournament entry is unchanged.
+| Helper | Purpose |
+| --- | --- |
+| `ctx.print(text)` | Append plain text |
+| `await ctx.input(prompt)` | Read one raw line from the console |
+| `ctx.append(element)` | Append a DOM element |
+| `ctx.clear()` | Clear scrollback |
+| `ctx.read(path)` | Read a virtual file asynchronously |
+| `ctx.list(path)` | List a virtual directory |
+| `ctx.path(value)` / `ctx.existing(value)` | Resolve / validate a path |
+| `ctx.isDirectory(path)` | Test a resolved path |
+| `ctx.changeDirectory(path)` / `ctx.open(path)` | Navigate the virtual filesystem |
+| `ctx.row(name, detail, post, command)` | Render a clickable row (pass null for post to execute a command) |
+| `ctx.cwd`, `ctx.history`, `ctx.files`, `ctx.posts` | Current directory and snapshots of shell data |
+| `ctx.signal` | AbortSignal for the execution; pass to fetch or check throwIfAborted() to support Ctrl+C |
 
-The `galaxy` preset (`bg galaxy`) renders 25,000 seeded stars plus a starfield as a tilted 3D spiral disk. It rotates around its X axis every 120 seconds, with a stable core and traveling spiral-arm twist, breathing and vertical ripples coupled to the rotation. The green and pink/lavender glyphs use reduced opacity (.58) for text readability; color controls select the primary and accent hues. The Animation Studio exposes tilt, period, arm twist, arm breathing, arm vertical ripple, density (250 stars per count), glyph size and morphing. It uses the same shared sprite atlas, WebGPU upgrade and Canvas2D fallback as the weather effects.
+Throw an Error to display a command error. Keep typed input as text rather
+than assigning it to innerHTML. These modules run entirely in the browser:
+they do not access the visitor's real filesystem or run OS commands.
+
+For argument completion, add `"completion":"path"` or
+`"completion":"command"` to the metadata for the built-in completers.
+For custom completion, add `"completion":"custom"` and implement
+`complete({ args, token, prefix }, ctx)` in the default export, returning an
+array of strings or a promise of one. `args` contains the completed arguments,
+`token` is the current partial argument, and `prefix` is the preceding
+input. The shell filters and applies matches, discarding results if the user
+continues editing. Completion can load that utility but must not execute it.
+See `shell/commands/bg.ts` for an example. Modules and any helper files
+under `shell/commands/` are public browser assets; place non-command
+TypeScript helpers in a subdirectory and never put secrets there.
+
+## Interactive console input
+
+A command can pause and read a line from the existing terminal input:
+
+```ts
+import type { Command } from "../types.ts";
+
+export default {
+  async execute(_args, ctx) {
+    const name = await ctx.input("Your name:");
+    const language = await ctx.input("Favorite language:");
+    ctx.print(`${name} likes ${language}.`);
+  },
+} satisfies Command;
+```
+
+Press Enter to submit a response. The shell preserves spaces and empty
+strings. Responses stay out of command history. The default prompt echoes
+the response in scrollback. Pass `{ secret: true }` to mask the input and
+echo only `[hidden]`. Pass `{ multiline: true }` for a text area that accepts
+multiline pastes and Shift+Enter. Ctrl+C aborts `ctx.signal` and rejects
+the pending prompt with `AbortError`. Await each question in turn.
+
+Commands and ordinary responses default to 500 UTF-16 code units. Set
+`maxCommandLength` in a utility's metadata for longer command lines.
+Use `maxLength` for a response limit in UTF-16 code units or `maxBytes` for
+a UTF-8 byte limit. The shell checks the complete response on submission
+and leaves oversized input in the editor for correction.
+
+## Local cryptography with mcrypt
+
+Run `mcrypt --help` in the site's terminal. Use `mcrypt --list` for the
+algorithm names and `mcrypt hash --help` for command-specific options.
+Tab completes commands, flags, algorithms and formats. Each operation runs
+in a dedicated browser worker on HTTPS or localhost. Ctrl+C cancels it.
+
+| Example | Result |
+| --- | --- |
+| `mcrypt hash abc` | SHA-256 digest in lowercase hex |
+| `mcrypt hash -a sha3-512 'hello world' -f base64` | SHA3-512 digest in Base64 |
+| `mcrypt hash -a blake2b -l 32 -i hex 00010203` | 32-byte BLAKE2b digest of four bytes |
+| `mcrypt hash -a cshake128 -c example -l 16` | 16-byte customized digest of prompted input |
+| `mcrypt mac 'hello world'` | HMAC-SHA-256 tag using a prompted key |
+| `mcrypt mac -a kmac256 --key-format hex` | KMAC256 tag using a prompted message and hex key |
+| `mcrypt random -l 24 -f base64url` | 24 random bytes in unpadded Base64URL |
+| `mcrypt derive --label example` | Random salt and a password-derived key |
+
+Omit the message for a hidden prompt. Inline arguments stay in history.
+Use `--` before literal text starting with a dash, or `''` for an empty
+message. Passwords and MAC keys always use a hidden single-line prompt.
+Results, including generated keys and decrypted text, appear in scrollback.
+
+### Hashes and message authentication
+
+Choose a hash with `-a` / `--algorithm`. Options include SHA-2 (256, 384,
+512), SHA-3 (224, 256, 384, 512), BLAKE2b, SHAKE and cSHAKE. The `mac`
+command supports HMAC with SHA-2, KMAC and KMACXOF. The SHAKE and KMAC
+families offer 128 and 256 variants. Use `-c` / `--custom` to supply a
+UTF-8 customization string for cSHAKE, KMAC or KMACXOF.
+
+Messages accept up to 1 MiB and MAC keys accept 1–4096 bytes after
+decoding. Choose the message encoding with `-i` / `--input` and the MAC
+key encoding with `--key-format`. Both default to `utf8` and also accept
+`hex`, padded `base64` and unpadded `base64url`. Use `-f` / `--format`
+for output in any of the three binary encodings (default `hex`). Use
+the prompt when a hex message exceeds the 1,400,000-character command limit.
+
+Pass `--check` with the full digest or tag in the chosen output format.
+Use the same algorithm, length and customization as the original.
+For example, this prints `Verified` when the SHA-256 digest matches.
+
+```sh
+mcrypt hash abc --check ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+```
+
+### Variable output and key derivation
+
+`-l` / `--length` counts bytes before encoding. Random bytes, derived
+keys, SHAKE, cSHAKE, KMAC and KMACXOF default to 32 bytes and accept
+1–65536 bytes. BLAKE2b defaults to 64 and accepts 1–64. SHA-2, SHA-3
+and HMAC always use the full digest length.
+
+`derive` prints a 16-byte salt in hex and the key in the requested
+format. To reproduce the key, pass the printed salt with `--salt`
+and reuse the password, purpose label and output length. It uses the
+Argon2id profile below, then expands the master key with KMAC256 using
+the salt as context and `mcrypt:derive:v1:` followed by the required
+`--label` as customization. This keeps derived keys separate from the
+message encryption key. The project's JavaScript implementations are
+educational and do not guarantee constant-time execution or secure erasure.
+
+### Encryption and decryption
+
+Run `mcrypt encrypt`. Type or paste up to 1 MiB of UTF-8 plaintext,
+press Enter, then enter a single-line password of 1–4096
+UTF-8 bytes. The editor uses LF for line breaks. Copy the entire output
+string. Run `mcrypt decrypt`, paste that string and enter the same password.
+
+Use `mcrypt encrypt --help` or `mcrypt decrypt --help` for the available
+options. Both commands accept `-i` / `--input` and `-f` / `--format`.
+
+| Command | Input | Output |
+| --- | --- | --- |
+| `encrypt` | Plaintext bytes, default `utf8` | Packet, default `base64url` |
+| `decrypt` | Packet, default `base64url` | Plaintext bytes, default `utf8` |
+
+Both sides also accept `hex`, padded `base64` and unpadded `base64url`.
+Only the plaintext side accepts `utf8`. Use a binary output format for
+arbitrary bytes. For example, these commands encrypt three bytes and
+recover them as `00ff80`. Paste the packet at the second command's prompt.
+
+```sh
+mcrypt encrypt --confirm -i hex -f base64 --aad notes 00ff80
+mcrypt decrypt -i base64 -f hex --aad notes
+```
+
+- `encrypt --confirm` asks for the password twice and stops on a mismatch.
+- `--aad TEXT` binds public, nonempty UTF-8 context to the message. The
+  packet omits this text. Supply it exactly on decryption or verification.
+- `decrypt --verify-only` checks the tag without decrypting the message.
+  It prints `Verified` on success. Omit `--format` in this mode.
+
+Compact packets carry no tool name, algorithm identifier or version
+field. The decoded length reveals the plaintext size plus 44 bytes.
+
+| Offset | Length in bytes | Field |
+| --- | --- | --- |
+| 0 | 16 | Random salt |
+| 16 | 12 | Random nonce |
+| 28 | N | Ciphertext |
+| 28 + N | 16 | Poly1305 tag |
+
+Argon2id v1.3 derives a 32-byte master key from the password and salt
+using 64 MiB, three passes and four lanes. KMAC256 expands it to a 32-byte
+key with the salt as context and `mcrypt:kdf:v1:chacha20-poly1305` as the
+customization string. ChaCha20-Poly1305 authenticates `0x01 || salt || nonce`
+followed by the optional `--aad` bytes as additional data. The worker
+supplies the implicit v1 byte locally and verifies the tag before
+recovering the plaintext.
+
+Decryption also accepts legacy `mcrypt1.` strings whose Base64URL payload
+starts with the explicit version byte. Older clients require an update
+to read compact messages. The independent vectors in `tests/mcrypt.test.ts`
+cover both encodings.
+
+## Shared command argument parsing
+
+The registry exposes `ctx.parseArgs(args, schema)` to every command.
+Use it only when you need structured arguments; raw `args: string[]`
+still works unchanged. The shell handles quoting before passing argv.
+
+```ts
+const subcommands = ["encrypt", "decrypt"] as const;
+
+const { subcommand, values, positionals } = ctx.parseArgs(args, {
+  subcommands,
+  options: {
+    key: { type: "string", short: "k", required: true },
+    count: { type: "number", short: "n", default: 1 },
+    verbose: { type: "boolean", short: "v" },
+  },
+  minPositionals: 1,
+});
+```
+
+With `subcommands`, the first positional is a required verb and is
+returned separately. The positional bounds apply to the remaining
+arguments. TypeScript infers the literal subcommand union, each option's
+type, and whether an option may be undefined. Boolean flags default to
+false, other optional values to undefined; specify `default` to override.
+A required option must be supplied or have a default.
+
+Supported forms include `--key=value`, `--key value`, `-k value`,
+`-kvalue`, combined short flags such as `-vn3`, and negative numeric
+values. Options may appear anywhere before `--`, which ends flag parsing.
+Use `--` before positional text beginning with a hyphen. Repeated
+value-taking options use the last value. Unknown options, missing
+required values, unknown subcommands and invalid numbers throw an
+`ArgumentError`; the dispatcher prints the message and the command's
+registered usage. The existing `help <command>` and custom completion
+interface are unchanged. See `shell/commands/mcrypt/cli.ts` for a command
+that shares its options and algorithm lists with its completer.
+
+The parser is a standalone pure function in `shell/arguments.ts`, also
+exported by the registry. Run `bun run test` for its unit tests.
+
+## Background animations
+
+All animation source lives in `backgrounds/`. The terminal's `bg` utility
+loads lazily from `shell/commands/bg.ts`.
+The build draws Tide's sky as one SVG path shared by three glow layers.
+The browser animates the stars and waves on the same clock. Other weather
+effects and the galaxy load on demand.
+
+| Source | Purpose |
+| --- | --- |
+| `backgrounds/main.ts` | Mount the background and react to preset changes |
+| `backgrounds/frames.ts` | Display timing, visibility and motion preferences |
+| `backgrounds/particles.ts` | Star positions, drift and glints |
+| `backgrounds/scene.ts` | Live positions and lighting shared with the prompt |
+| `backgrounds/presets.ts` | Built-in scenes, layer schema and validation |
+| `backgrounds/library.ts` | Published custom presets and default |
+| `backgrounds/engine.ts` | Multi-layer renderer and compositing |
+| `backgrounds/patterns.ts` | SVG procedural effects |
+| `backgrounds/weather.ts` | Matrix columns, saved ASCII streams and glass effects |
+| `backgrounds/fronts.ts` | Weather cycle, intensity and ice rebounds |
+| `backgrounds/rain.ts` | Falling drops, banner impacts and puddle ripples |
+| `backgrounds/rain-glyphs.ts` | Pixel alphabets for rain, hail and sleet |
+| `backgrounds/snow.ts` | Drifting crystals and powder on the banner during snowfall |
+| `backgrounds/galaxy.ts` | 3D ASCII Milky Way |
+| `backgrounds/galaxy-layout.ts` | Visible terminal output and camera easing |
+| `backgrounds/galaxy-space.ts` | Spiral path, camera orientation and 3D projection |
+| `backgrounds/galaxy-arm.ts` | Fine strands of stars inside the spiral arm |
+| `backgrounds/pixels.ts` | Tide and Embers pixel sprites |
+| `backgrounds/tide.ts` | Wave heights, reflected starlight and ripples from the command line |
+| `shell/effects/` | Typing, deletion, history recall and the idle cat |
+| `backgrounds/webgpu.ts` | Lazy WebGPU sprite batching |
+| `backgrounds/types.ts` | Shared renderer interfaces |
+
+Use `bg` or `bg list` to list presets, `bg <preset>` to switch,
+`bg current` to check the current selection, `bg off` to disable animation,
+and `bg reset` to restore the site default. Preset names tab-complete.
+The navbar's backgrounds button runs `bg`.
+
+Backspace and Delete release edited letters into the active scene. In Tide,
+letters splash into the waves and send ripples through the surrounding dots.
+History brings them back from nearby stars or, when none are in reach,
+from the water. Terrain traces nearby mesh edges and Galaxy sends letters
+along the disk's tilt to a moving star. Rain follows the wind and Matrix
+uses the live columns. Rain and Embers reuse the background sprites.
+
+Up and Down keep a shared command prefix in place and draw the changed
+letters back into the prompt. The text is immediately editable. Freshly
+typed letters and the line that sweeps toward the cursor on `clear` pick
+up the scene's colors. Long edits share a limited number of animated letters.
+
+A pixel cat visits an empty prompt after 30 seconds. It looks toward the
+moving letters and steps aside as you type. Run `pet` to call it
+immediately, `pet off` to disable visits, or `pet on` to restore them.
+The preference is saved in this browser. These effects stay off for
+`bg off`, reduced motion, increased contrast and interactive response fields.
+
+The built-ins are tide (default), matrix (Phosphor storm), rain (Wind against
+the pane), galaxy (3D ASCII Milky Way), terrain, embers and still.
+`bg terrain` carries each bright contour with its ridge as new rows appear
+at the horizon.
+`bg rain` cycles through showers, hail, another shower, sleet and snow.
+The wind continues across phases. Each kind of precipitation clears before
+the next begins. Showers vary from fine punctuation to heavy slashes, with
+small splashes on the banner and ripples on the ground. Hail bounces twice
+and sleet makes one low skip. A saved Snow selection opens Rain.
+During snowfall, small pixel flakes and spinning six-armed crystals
+settle on the banner. Typing gently parts nearby flakes. Deleting or
+recalling a letter lights the flake it touches, and `clear` sends a gust
+out from the cursor.
+`bg matrix` leaves the characters in place as the light passes between rows.
+Rain and Matrix both use fewer particles in portrait layouts.
+`bg galaxy` keeps the terminal steady while the camera follows a spiral
+arm. The bright inner stars orbit faster than the outer disk. Each ASCII
+glyph moves with its star. As lines fill the screen, the camera dives
+between the stars and skims the bright filaments inside the arm. Pixel trails sweep
+under the camera from the lower left and recede around the bend on the
+right. The preset stays at full brightness throughout. Run `clear` to
+pull back to the whole galaxy. Reduced motion skips the flight.
+`bg tide` places drifting stars above softly glowing waves across the bottom
+third of the screen. Larger swells arrive in sets. Stars glint on the water
+below them, and ripples bend the reflected light. Recalling a command briefly
+brightens its source stars and their reflections. Water occasionally
+beads on a `visitor@web` prompt and falls into the waves.
+Each visible non-space character you type has an independent 1 in 8 chance
+of dropping a copy when there is water below it. The original stays editable.
+Its reflection tilts with the water just before impact.
+`bg embers` sends flickering green cinders upward with faint, pixelated smoke trails.
+When a letter hits a cinder, the tip brightens first, followed by the smoke.
+All animated presets draw on each browser animation frame, using elapsed
+time to keep motion consistent across refresh rates. The renderer ignores
+frame caps in older saved presets.
+Change the default in `backgrounds/library.ts`, or edit the scene definitions
+in `backgrounds/presets.ts`. Presets are normalized to version 1, at most
+12 layers, with bounded numeric fields and validated colors. Previously
+saved browser presets remain selectable.
+
+Weather and galaxy layers use cached sprites and prefer WebGPU where
+available. Canvas2D provides immediate drawing and fallback; geometric
+effects use SVG. Rain uses 3×5 and 5×7 bitmap glyphs on black. Each drop
+keeps the wind direction it encountered at the start of its fall.
+The galaxy has 25,000 seeded stars and rotating,
+reactive spiral arms in green and lavender. Reduced-motion preferences
+pause animation, increased contrast hides the background, and hidden tabs
+suspend animation. The terminal keeps its usual phosphor color for reading.
+
+The production build emits separate minified modules under
+`_site/backgrounds/`; type declarations are not published.
+
+## Display styling
+
+`transitions.css` eases link highlights and fades in new command results.
+The command echo and caret stay on the text grid. Short scrolls stop as soon
+as typing resumes. Browsers with cross-document View Transitions crossfade
+between pages. During a preset change both scenes keep moving for 280 ms,
+and prompt effects follow the new scene immediately. Reduced motion,
+increased contrast and forced colors skip these transitions.
+
+`style.css` uses a sharp, unfiltered text layer, with a faint fluorescent
+phosphor halo instead of scanlines, a pixel mask, or backdrop blur. Regular
+text has a short, low-opacity halo; headings and bold text emit a slightly
+stronger glow. The inherited `--phosphor-strength` varies gently over 10.8
+seconds and the terminal has occasional sub-1% opacity dips. Code tokens
+retain their syntax colors and use a smaller, matching-color halo.
+The background animations are not affected by these fluctuations.
+Reduced-motion disables both display animations; increased contrast also
+disables the halos. The CRT comparison page was temporary and has been
+removed after judging.

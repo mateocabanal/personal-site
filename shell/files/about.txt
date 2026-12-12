@@ -1,0 +1,3 @@
+hi, i'm mateo.
+
+this is a collection of notes on things i'm learning, building, and debugging.

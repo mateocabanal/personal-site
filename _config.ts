@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import lume from "@lumeland/lume";
 import jsx from "@lumeland/plugin-jsx";
@@ -8,6 +7,7 @@ import prism from "@lumeland/plugin-prism";
 import purgecss from "@lumeland/plugin-purgecss";
 import sass from "@lumeland/plugin-sass";
 import unocss from "@lumeland/plugin-unocss";
+import { presetWind3 } from "@unocss/preset-wind3";
 import svgo from "@lumeland/plugin-svgo";
 import googleFonts from "@lumeland/plugin-google-fonts";
 import icons from "@lumeland/plugin-icons";
@@ -24,28 +24,32 @@ import metas from "@lumeland/plugin-metas";
 import jsonLd from "@lumeland/plugin-json-ld";
 import validateHtml from "@lumeland/plugin-validate-html";
 import wellKnown from "@lumeland/plugin-well-known";
-import { codeAndMathAssets, searchAssets } from "./_plugins/on-demand.ts";
+import { codeAndMathAssets, inlineSmallStyles, searchAssets } from "./_plugins/on-demand.ts";
 
 import siteShell from "./_plugins/site-shell.ts";
+import shellCommands from "./_plugins/shell-commands.ts";
+import browserTypescript from "./_plugins/browser-typescript.ts";
 
-const site = lume();
-site.ignore("/bun.lock", "/README.md");
+const site = lume({ location: new URL("https://mateocabanal.ca/") });
+site.ignore("/bun.lock", "/README.md", "/tests");
 site.add("/style.css");
-site.add("/crt-aura.js");
-site.add("/animation-engine.js");
-site.add("/animation-patterns.js");
-site.add("/animation-weather.js");
-site.add("/animation-galaxy.js");
-site.add("/animation-webgpu.js");
-site.add("/animation-presets.js");
-site.add("/animation-library.js");
-site.add("/animation-studio.js");
-site.add("/animation-studio.css");
-site.add("/rain-tournament-data.js");
-site.add("/rain-tournament.js");
-site.add("/rain-tournament.css");
-site.add("/shell-loader.js");
-site.add("/site-shell.js");
+site.add("/transitions.css");
+site.add("/favicon.svg");
+site.add("/fonts");
+site.add("/font-preference.ts", "/font-preference.js");
+// Publish the background engine as separate ES modules.
+for (const name of ["main", "frames", "particles", "scene", "engine", "patterns", "weather", "fronts", "rain", "rain-glyphs", "snow", "galaxy", "galaxy-layout", "galaxy-space", "galaxy-arm", "pixels", "tide", "webgpu", "presets", "library"]) {
+  site.add(`/backgrounds/${name}.ts`, `/backgrounds/${name}.js`);
+}
+site.add("/shell-loader.ts", "/shell-loader.js");
+site.add("/site-shell.ts", "/site-shell.js");
+site.add("/shell/base.ts", "/shell/base.js");
+site.add("/shell/registry.ts", "/shell/registry.js");
+site.add("/shell/arguments.ts", "/shell/arguments.js");
+site.add("/shell/input.ts", "/shell/input.js");
+site.add("/shell/effects", path => path.endsWith(".ts") ? path.slice(0, -3) + ".js" : path);
+site.add("/shell/commands", path => path.endsWith(".ts") ? path.slice(0, -3) + ".js" : path);
+site.ignore("/shell/commands.generated.d.ts", "/shell/types.ts", "/backgrounds/types.ts");
 site.data("metas", { site: "Mateo", lang: "en", title: "=title", description: "=description" });
 
 // Prism runs exclusively at build time. Register grammars for technical posts.
@@ -65,9 +69,9 @@ site.use(sass());
 const fonts = process.env.LUME_GOOGLE_FONTS?.trim();
 if (fonts) site.use(googleFonts({ fonts }));
 
-site.use(unocss());
+site.use(unocss({ options: { presets: [presetWind3({ preflight: "on-demand" })] } }));
 site.use(svgo());
-if (existsSync(site.src("/favicon.svg"))) site.use(favicon());
+site.use(favicon());
 site.use(robots());
 site.use(ogImages());
 site.use(metas());
@@ -77,6 +81,9 @@ site.use(wellKnown({}));
 // Purge after Sass, UnoCSS, and HTML-generating plugins.
 // Safelist dynamically constructed classes here as the site gains interactivity.
 site.use(purgecss());
+// Generate the command manifest before minification strips metadata comments.
+site.use(shellCommands());
+site.use(browserTypescript());
 site.use(terser());
 
 // Vendor CSS is deliberately generated after PurgeCSS: search DOM is dynamic,
@@ -86,13 +93,8 @@ site.use(siteShell());
 site.use(pagefind({ componentUI: false }));
 site.use(searchAssets());
 
-if (process.env.LUME_LIVE_RELOAD === "true") {
-  const { default: lumeCms } = await import("@lumeland/plugin-cms");
-  const { default: cms } = await import("./_cms.ts");
-  site.use(lumeCms({ cms }));
-}
-
+if (process.env.LUME_LIVE_RELOAD !== "true") site.use(inlineSmallStyles());
 site.use(validateHtml());
-site.use(minifyHtml());
+site.use(minifyHtml({ options: { minify_css: true } }));
 
 export default site;

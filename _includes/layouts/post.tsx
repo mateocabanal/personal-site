@@ -1,4 +1,3 @@
-import type { JSX } from "@lumeland/ssx/jsx-runtime";
 import SiteShell from "../components/SiteShell.tsx";
 import TerminalBanner from "../components/TerminalBanner.tsx";
 

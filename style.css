@@ -1,52 +1,70 @@
+/* Rendition Vérité 8×16, from VileR's Oldschool PC Font Pack (CC BY-SA 4.0). */
+@font-face {
+  font-family: "Verite";
+  src: url("/fonts/verite.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --screen: #030403;
-  --scanline-pitch: 7px;
-  --scanline-width: 2px;
   --crt-aura-blur: 14px;
   --crt-trace: #a6ff8a;
   --crt-trace-glow: #5bff43;
+  --crt-scanline-opacity: .10;
+  --crt-scanline-width: 1px;
+  --crt-scanline-pitch: 4px;
   --panel: #0b140c;
   --phosphor: #9be88d;
   --bright: #bbffa7;
   --muted: #75b96b;
   --dim: #649c5d;
   --border: #426d3d;
-  --glow: 0 0 2px #b4ff9d30, 0 0 10px #8dff7540;
-  --crt-blur: 0.25px;
-  /* Optional: set to crt-flicker 8s linear infinite. */
-  /* --crt-flicker: none; */
-  --crt-flicker: crt-flicker 8s linear infinite;
-  --mono: "IBM Plex Mono", "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  /* Sharp glyphs with a restrained fluorescent halo, not a blur filter. */
+  /* Tiny changes in inherited glow otherwise restyle every glyph each frame. */
+  --phosphor-breathe: phosphor-breathe 10.8s steps(16, end) infinite;
+  --phosphor-flicker: phosphor-flicker 11.7s linear infinite;
+  --mono: "Verite", "IBM Plex Mono", "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  --content-font: var(--mono);
+  --content-size: 16px;
+  --content-leading: 26px;
 }
+
 *, *::before, *::after { box-sizing: border-box; }
-html { min-width: 0; scroll-padding-top: 1rem; }
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 9;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(var(--crt-blur));
-  backdrop-filter: blur(var(--crt-blur));
-  animation: var(--crt-flicker);
-}
+html { min-width: 0; scroll-padding-top: 1rem; scrollbar-gutter: stable; }
 body {
   margin: 0;
   background: var(--screen);
   color: var(--phosphor);
-  font: 15px/1.75 var(--mono);
-  text-shadow: var(--glow);
+  font: var(--content-size)/var(--content-leading) var(--content-font);
+  font-synthesis: style;
 }
+/* Vérité is an 8×16 face. Keep the fallback at the same column width
+   while the font downloads, including on narrow screens. */
+html[data-font="verite"] body { font-size-adjust: ch-width .5; }
+/* Dark, hard-edged phosphor gaps across the entire screen. The overlay
+   modulates brightness only; it never filters or resamples the glyphs. */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 2;
   pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg, #00000036 0, #00000036 var(--scanline-width), transparent var(--scanline-width), transparent var(--scanline-pitch)),
-    repeating-linear-gradient(90deg, #aaff9203 0px, #aaff9203 1px, transparent 1px, transparent 3px);
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(0 0 0 / var(--crt-scanline-opacity)) 0 var(--crt-scanline-width),
+    transparent var(--crt-scanline-width) var(--crt-scanline-pitch)
+  );
+}
+@media (prefers-contrast: more), (forced-colors: active), print {
+  body::after { display: none; }
+}
+/* A single inherited intensity drives both regular and bold text. */
+@property --phosphor-strength {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
 }
 /* Slow liquid phosphor fills the viewport behind the terminal scrollback. */
 .crt-aura {
@@ -93,107 +111,125 @@ a:focus-visible { outline: 2px solid var(--bright); outline-offset: 4px; }
   width: 100%;
   /* Center the whole terminal, not individual lines of scrollback.
      Keep the original 86-column banner width, plus responsive gutters. */
-  max-width: calc(86ch + 2 * clamp(1rem, 3vw, 2rem));
+  --gutter: clamp(1rem, 3vw, 2rem);
+  --shell-width: calc(43rem + 2 * var(--gutter));
+  max-width: var(--shell-width);
   margin-inline: auto;
   min-height: 100vh;
   min-height: 100svh;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: var(--gutter);
   display: flex;
   flex-direction: column;
+  --phosphor-strength: 1;
+  --glow: 0 0 .5px rgb(180 255 157 / calc(.17 * var(--phosphor-strength))),
+          0 0 2.2px rgb(120 255 120 / calc(.12 * var(--phosphor-strength)));
+  --glow-bold: 0 0 .5px rgb(205 255 180 / calc(.30 * var(--phosphor-strength))),
+               0 0 3.5px rgb(140 255 125 / calc(.20 * var(--phosphor-strength))),
+               0 0 7px rgb(120 255 120 / calc(.09 * var(--phosphor-strength)));
+  --glow-code: 0 0 1.5px color-mix(in srgb, currentColor calc(12% * var(--phosphor-strength)), transparent);
+  --glow-code-bold: 0 0 .6px color-mix(in srgb, currentColor calc(27% * var(--phosphor-strength)), transparent),
+                    0 0 3px color-mix(in srgb, currentColor calc(17% * var(--phosphor-strength)), transparent);
+  text-shadow: var(--glow);
+  animation: var(--phosphor-breathe), var(--phosphor-flicker);
 }
+/* A half-pixel origin spreads bitmap strokes across adjacent columns.
+   Leave any odd pixel from centering in the trailing margin. */
+@supports (width: round(1px, 1px)) {
+  .site-shell {
+    --gutter: round(clamp(1rem, 3vw, 2rem), 1px);
+    margin-inline-start: round(down, max(0px, (100% - var(--shell-width)) / 2), 1px);
+  }
+}
+/* Bold glyphs retain their own foreground color, but excite more phosphor. */
+/* purgecss start ignore */
+.site-shell :is(h1, h2, h3, h4, h5, h6, b, strong, th, dt) {
+  text-shadow: var(--glow-bold);
+}
+.site-shell :is(a:hover, button[data-shell-command]:hover) * {
+  text-shadow: none;
+}
+/* purgecss end ignore */
 .terminal-banner {
-  width: 100%;
-  max-width: 86ch;
-  border: 1px solid var(--border);
-  padding: .75rem 1rem;
-}
-.terminal-caption {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: .15rem 1rem;
-  padding: 0;
+  gap: .2rem 1rem;
+  width: 100%;
+  max-width: 86ch;
+  border: 1px solid var(--border);
+  padding: .3rem 10px;
+  font-size: var(--content-size);
 }
-.wordmark { font-weight: bold; text-decoration: none; letter-spacing: .06em; }
-.terminal-mode { color: var(--dim); font-size: .75rem; }
-.terminal-banner nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .3rem 1.25rem;
-  border-top: 1px dashed var(--border);
-  padding: .5rem 0;
-  font-size: .85rem;
+.terminal-banner a, .terminal-banner button[data-shell-command] {
+  display: inline-block;
+  color: var(--bright);
+  text-decoration: none;
+  white-space: nowrap;
 }
-.terminal-banner nav a { color: var(--muted); text-decoration: none; }
-.terminal-banner nav a:hover { color: var(--screen); }
-.terminal-banner .shell-hint { margin: .2rem 0 0; }
+.terminal-banner a:hover, .terminal-banner button[data-shell-command]:hover {
+  background: var(--phosphor);
+  color: var(--screen);
+  text-shadow: none;
+}
 main { flex: 1; min-width: 0; }
 .terminal-screen main { display: flex; flex-direction: column; }
-.intro { padding: 0; max-width: 65ch; }
-.ascii-logo {
-  font: bold clamp(12px, 2.45vw, 18px)/1.18 var(--mono);
-  color: var(--bright);
-  white-space: pre;
-  margin: 1.1rem 0;
-  text-shadow: 0 0 2px #b4ff9d50, 0 0 12px #8dff7555;
-}
 .prompt { color: var(--bright); margin: 0 0 .8rem; overflow-wrap: anywhere; }
 .prompt > span:first-child { color: var(--muted); }
 h1, h2, h3 { font-size: inherit; margin: 0; }
-.intro h1 { font-size: 1.1rem; font-weight: bold; margin-bottom: .55rem; color: var(--bright); }
-.intro > p:not(.prompt) { max-width: 65ch; margin: .3rem 0 .9rem; }
 .article { padding: 0; max-width: 90ch; }
-.back-link { font-size: .85rem; }
+.back-link { font-size: var(--content-size); }
 .article-header { padding: 0 0 1rem; border-bottom: 1px dashed var(--border); }
-.article-header h1 { font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.35; color: var(--bright); margin: .5rem 0; }
+.article-header h1 { font-size: calc(var(--content-size) * 2); line-height: calc(var(--content-leading) * 2); color: var(--bright); margin: .5rem 0; }
 .article-header p { color: var(--muted); margin: .5rem 0 0; }
 .article-body { margin-top: 1.5rem; overflow-wrap: break-word; }
-.article-body h2 { font-size: 1.25rem; color: var(--bright); margin: 2rem 0 .75rem; }
-.article-body h3 { font-size: 1.05rem; margin: 1.5rem 0 .6rem; }
+.article-body h2 { font-size: var(--content-size); color: var(--bright); margin: 2rem 0 .75rem; }
+.article-body h3 { font-size: var(--content-size); margin: 1.5rem 0 .6rem; }
 .article-body p { margin: 1rem 0; }
 .article-body img { max-width: 100%; height: auto; }
-.article-body pre { overflow-x: auto; padding: 1rem; border: 1px solid var(--border); text-shadow: none; }
-.article-body code { font-family: var(--mono); font-size: .9em; }
+.article-body pre { font-family: var(--mono); font-size: 16px; overflow-x: auto; padding: 1rem; border: 1px solid var(--border); text-shadow: var(--glow-code); }
+.article-body code { font-family: var(--mono); font-size: 16px; }
 .article-body blockquote { border-left: 2px solid var(--border); padding-left: 1rem; margin-left: 0; color: var(--muted); }
 .article-body table { border-collapse: collapse; max-width: 100%; }
 .article-body th, .article-body td { padding: .4rem .6rem; border: 1px solid var(--border); }
 
 @media (max-width: 480px) {
-  body { font-size: 14px; }
+  body { font-size: var(--content-size); }
   .site-shell { padding: 1.25rem 1rem; }
-  .terminal-banner nav { gap: .3rem .75rem; }
-  .ascii-logo { font-size: clamp(12px, 3.7vw, 16px); }
+  .terminal-banner { gap: .15rem 10px; padding: .3rem .5rem; }
 }
-/* Weather already has cached per-glyph blur. Avoid filtering the entire
-   animated viewport every frame; soften only the stationary terminal. */
+/* Low-amplitude fluorescent variation. Only the halo breathes; the
+   foreground glyphs, layout, and animated background are never blurred.
+   The tiny irregular voltage dips affect the terminal, not the background. */
 /* purgecss start ignore */
-body:has(> .crt-aura.weather-active)::before { display: none; }
-body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur)); }
-@media (prefers-contrast: more) {
-  body:has(> .crt-aura.weather-active) .site-shell { filter: none; }
+@keyframes phosphor-breathe {
+  0%, 100% { --phosphor-strength: .92; }
+  31% { --phosphor-strength: 1.07; }
+  61% { --phosphor-strength: .97; }
+  79% { --phosphor-strength: 1.10; }
 }
-/* purgecss end ignore */
-
-/* Optional, extremely low-amplitude phosphor fluctuation. No flashing. */
-@keyframes crt-flicker {
-  0%, 48%, 51%, 100% {
-    backdrop-filter: blur(var(--crt-blur)) brightness(1);
-  }
-  49%, 50% {
-    backdrop-filter: blur(var(--crt-blur)) brightness(.985);
-  }
+@keyframes phosphor-flicker {
+  0%, 17%, 19%, 57%, 60%, 82%, 84%, 100% { opacity: 1; }
+  18% { opacity: .996; }
+  58% { opacity: .992; }
+  59% { opacity: .998; }
+  83% { opacity: .995; }
 }
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
+  .site-shell { animation: none; }
   .crt-aura svg { opacity: .6; }
 }
 @media (prefers-contrast: more) {
-  body::before, body::after, .crt-aura { display: none; }
-  body, .ascii-logo { text-shadow: none; }
+  .crt-aura { display: none; }
+  .site-shell {
+    animation: none;
+    --glow: none;
+    --glow-bold: none;
+    --glow-code: none;
+    --glow-code-bold: none;
+  }
   :root { --dim: #9be88d; --muted: #bbffa7; }
 }
-
+/* purgecss end ignore */
 
 /* The whole document is terminal scrollback. Commands load on first interaction. */
 .web-shell { flex: 1; min-width: 0; }
@@ -201,19 +237,19 @@ body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur))
 .web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):hover { background: var(--phosphor); color: var(--screen); text-shadow: none; }
 .web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
 .web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):disabled { opacity: .5; cursor: wait; }
-.shell-hint, .shell-status { color: var(--muted); font-size: .78rem; margin: .2rem 0 .6rem; }
+.shell-hint, .shell-status { color: var(--muted); font-size: inherit; margin: .2rem 0 .6rem; }
 .shell-hint button { text-decoration: underline; text-underline-offset: .2em; }
 .shell-status:empty { display: none; }
 .shell-output { overflow-wrap: anywhere; }
 .shell-output:empty { display: none; }
-.shell-output > pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .85rem; margin: .5rem 0; }
+.shell-output > pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: inherit; margin: .5rem 0; }
 .shell-entry { margin: 0 0 1.7rem; }
 .shell-output .shell-error { color: var(--muted); }
 .shell-list { list-style: none; padding: 0; margin: 0; }
-.shell-count { margin: 0; color: var(--muted); font-size: .85rem; }
-.shell-row { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; font-size: .85rem; padding: .15rem 0; }
+.shell-count { margin: 0; color: var(--muted); font-size: inherit; }
+.shell-row { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; font-size: inherit; padding: .15rem 0; }
 .shell-row a, .shell-row button { overflow-wrap: anywhere; text-align: left; }
-.shell-row span { color: var(--muted); font-size: .78rem; }
+.shell-row span { color: var(--muted); font-size: inherit; }
 /* An executed command must occupy precisely the same row as the live input. */
 .shell-form, .shell-output .shell-echo {
   display: grid;
@@ -225,16 +261,61 @@ body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur))
   margin: 0;
   font: inherit;
 }
-.shell-prompt { color: var(--muted); font-size: .85rem; white-space: nowrap; }
-.shell-form input, .shell-output .shell-command {
+.shell-prompt { color: var(--muted); font-size: inherit; white-space: nowrap; }
+/* purgecss start ignore */
+/* Give the status line the prompt's row. Keep the read-only input focused
+   so Ctrl+C still reaches the form while the worker is running. */
+.shell-form[data-shell-working]:not([data-shell-reading]) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.shell-form[data-shell-working]:not([data-shell-reading]) .shell-prompt { display: none; }
+.shell-form[data-shell-working]:not([data-shell-reading]) + .shell-status {
+  margin: 0;
+  padding: .6rem 0;
+}
+.shell-form[data-shell-working]:not([data-shell-reading]) + .shell-status::before {
+  display: inline-block;
+  width: 1ch;
+  margin-right: .5rem;
+  color: var(--bright);
+  text-align: center;
+  content: "|" / "";
+}
+@keyframes shell-spin {
+  0%, 100% { content: "|" / ""; }
+  25% { content: "/" / ""; }
+  50% { content: "-" / ""; }
+  75% { content: "\\" / ""; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell-form[data-shell-working]:not([data-shell-reading]) + .shell-status::before {
+    animation: shell-spin .48s step-end infinite;
+  }
+}
+/* Long interactive questions wrap instead of overflowing the prompt row. */
+.shell-form[data-shell-reading], .shell-output .shell-echo[data-shell-response] {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+}
+.shell-form[data-shell-reading] .shell-prompt, .shell-echo[data-shell-response] .shell-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.shell-form input, .shell-form textarea, .shell-output .shell-command {
   min-width: 0;
   padding: .15rem 0;
   color: var(--bright);
   font: inherit;
-  font-size: 16px;
-  line-height: 1.75;
+  font-size: inherit;
+  line-height: inherit;
   letter-spacing: inherit;
   font-variant-ligatures: none;
+  font-kerning: none;
   text-shadow: inherit;
 }
 .shell-input-cell {
@@ -245,17 +326,36 @@ body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur))
   overflow: hidden;
   overflow: clip;
   font: inherit;
-  font-size: 16px;
-  line-height: 1.75;
+  font-size: inherit;
+  line-height: inherit;
   font-variant-ligatures: none;
+  font-kerning: none;
 }
-.shell-form input {
+.shell-form input:not([hidden]), .shell-form textarea {
   display: block;
   width: 100%; border: 0; border-radius: 0;
   padding-inline-end: 1ch;
   appearance: none; -webkit-appearance: none;
   background: transparent; caret-color: var(--bright);
 }
+.shell-form textarea {
+  resize: vertical;
+  outline: none;
+  /* Avoid laying out thousands of soft-wrapped rows for a large paste. */
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.shell-form textarea[data-secret] {
+  -webkit-text-security: disc;
+  text-shadow: none;
+}
+@supports not (-webkit-text-security: disc) {
+  .shell-form textarea[data-secret], .shell-form textarea[data-secret]::selection {
+    color: transparent;
+    forced-color-adjust: none;
+  }
+}
+/* purgecss end ignore */
 .shell-output .shell-command { white-space: pre-wrap; overflow-wrap: anywhere; }
 .shell-form input::placeholder { color: var(--dim); opacity: .7; }
 .shell-form input:focus { outline: none; }
@@ -267,8 +367,11 @@ body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur))
   visibility: hidden;
   pointer-events: none;
   white-space: pre;
+  width: max-content;
   font: inherit;
   font-variant-ligatures: inherit;
+  font-kerning: inherit;
+  letter-spacing: inherit;
 }
 .shell-cursor {
   display: none;
@@ -277,18 +380,35 @@ body:has(> .crt-aura.weather-active) .site-shell { filter: blur(var(--crt-blur))
   left: 0;
   transform: translateY(-50%);
   width: 1ch;
-  height: 1.25em;
+  height: var(--content-leading);
   pointer-events: none;
   white-space: pre;
   overflow: hidden;
   font: inherit;
-  line-height: 1.25;
+  line-height: inherit;
+  font-variant-ligatures: inherit;
+  font-kerning: inherit;
+  letter-spacing: inherit;
   text-shadow: none;
   color: var(--screen);
   background: var(--bright);
   box-shadow: 0 0 5px #a6ff8a55;
 }
 /* purgecss start ignore */
+.shell-effects, .shell-pet { pointer-events: none; user-select: none; }
+.shell-effects { position: fixed; z-index: 1; }
+.shell-pet {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  image-rendering: pixelated;
+}
+.shell-form {
+  background: linear-gradient(to right, transparent, var(--sweep, var(--phosphor)), transparent) no-repeat 0 50% / 0 1px;
+}
+@media (prefers-reduced-motion: reduce), (prefers-contrast: more), (forced-colors: active), print {
+  .shell-effects, .shell-pet { display: none; }
+}
 .shell-input-cell.cursor-active input:focus { caret-color: transparent; }
 .shell-input-cell.cursor-active .shell-cursor {
   display: block;

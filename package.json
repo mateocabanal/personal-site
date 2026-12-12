@@ -9,7 +9,9 @@
   },
   "scripts": {
     "serve": "lume build -s",
-    "build": "lume build"
+    "build": "tsc --noEmit && lume build",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "@lumeland/cms": "^1.0.3",
@@ -39,6 +41,12 @@
     "@lumeland/plugin-unocss": "^1.0.0",
     "@lumeland/plugin-validate-html": "^1.0.0",
     "@lumeland/plugin-well-known": "^1.0.0",
-    "@lumeland/ssx": "^0.1.16"
+    "@lumeland/ssx": "^0.1.16",
+    "@unocss/preset-wind3": "^66.14.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^6"
   }
 }

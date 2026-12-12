@@ -34,7 +34,7 @@ export function codeAndMathAssets() {
     const math = pages.filter(page => page.document.querySelector(".katex"));
     if (code.length) {
       const url = "/assets/prism.css";
-      const css = await readFile(dependency("@lumeland/plugin-prism", "prismjs/themes/prism-tomorrow.min.css"), "utf8");
+      const css = await readFile(new URL("../_includes/styles/prism-phosphor.css", import.meta.url), "utf8");
       (await site.getOrCreatePage(url)).text = css;
       for (const page of code) stylesheet(site, page, url);
     }
@@ -80,6 +80,28 @@ export function searchAssets() {
       for (const page of ui) {
         stylesheet(site, page, css);
         script(site, page, js);
+      }
+    }
+  });
+}
+
+// Keep the first paint independent of a stylesheet round trip. Only the
+// site's own small styles with root-relative URLs are safe to move inline.
+export function inlineSmallStyles() {
+  return (site: Site) => site.process([".html"], (pages, allPages) => {
+    const styles = new Map<string, string>();
+    for (const path of ["/style.css", "/transitions.css", "/assets/prism.css"]) {
+      const asset = allPages.find(page => page.outputPath === path);
+      if (asset && asset.bytes.length <= 16 * 1024) styles.set(site.url(path), asset.text);
+    }
+    for (const page of pages) {
+      const doc = page.document;
+      for (const link of doc.querySelectorAll("link[rel=stylesheet]")) {
+        const css = styles.get(link.getAttribute("href") ?? "");
+        if (!css) continue;
+        const style = doc.createElement("style");
+        style.textContent = css;
+        link.replaceWith(style);
       }
     }
   });

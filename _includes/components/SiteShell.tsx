@@ -1,4 +1,3 @@
-import type { JSX } from "@lumeland/ssx/jsx-runtime";
 
 export default function SiteShell({ children, cwd = "/", focusPage = false }: { children: JSX.Children; cwd?: string; focusPage?: boolean }) {
   return (
@@ -7,7 +6,7 @@ export default function SiteShell({ children, cwd = "/", focusPage = false }: { 
       <form class="shell-form">
         <label class="shell-prompt" for="shell-input">visitor@web:{cwd === "/" ? "~" : `~${cwd}`}$</label>
         <div class="shell-input-cell">
-          <input id="shell-input" name="command" type="text" aria-label="Website command" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength={500} />
+          <input id="shell-input" name="command" type="text" aria-label="Website command" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" />
           <span class="shell-caret-measure" aria-hidden="true"></span>
           <span class="shell-cursor" aria-hidden="true"></span>
         </div>

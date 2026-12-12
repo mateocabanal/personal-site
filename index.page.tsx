@@ -1,5 +1,6 @@
 import SiteShell from "./_includes/components/SiteShell.tsx";
 import TerminalBanner from "./_includes/components/TerminalBanner.tsx";
+import { EMPTY_POSTS_MESSAGE } from "./shell/base.ts";
 import type Searcher from "@lumeland/core/searcher.ts";
 
 export const layout = "layouts/base.tsx";
@@ -10,31 +11,27 @@ export const url = "/";
 interface Post {
   title: string;
   description?: string;
+  private?: boolean;
   date: Date;
   url: string;
 }
 
 export default function Home({ search }: { search: Searcher }) {
-  const posts = search.pages<Post>("type=post", "date=desc");
+  const posts = search
+    .pages<Post>("type=post", "date=desc")
+    .filter((page) => !(page.private ?? false));
+
   return (
     <SiteShell focusPage={true}>
       <div class="shell-entry">
         <p class="shell-echo" data-shell-command-line="cat banner.txt"><span class="shell-prompt">visitor@web:~$</span><span class="shell-command">cat banner.txt</span></p>
         <TerminalBanner />
       </div>
-      <div class="shell-entry">
-        <p class="shell-echo" data-shell-command-line="cat about.txt"><span class="shell-prompt">visitor@web:~$</span><span class="shell-command">cat about.txt</span></p>
-        <div class="intro" data-shell-file="/about.txt">
-          <h1 id="intro-heading">hi, i'm mateo.</h1>
-          <p>computer science student. interested in software, systems, and understanding how things work.</p>
-          <p>this is a collection of notes on things i'm learning, building, and debugging.</p>
-        </div>
-      </div>
       <div class="shell-entry" id="writing">
         <p class="shell-echo" data-shell-command-line="ls posts"><span class="shell-prompt">visitor@web:~$</span><span class="shell-command">ls posts</span></p>
         <div class="shell-listing">
-          <p class="shell-count">total {posts.length}</p>
-          {posts.length ? (
+          <p class="shell-count">{posts.length ? `total ${posts.length}` : EMPTY_POSTS_MESSAGE}</p>
+          {posts.length > 0 && (
             <ul class="shell-list">
               {posts.map(post => (
                 <li class="shell-row">
@@ -43,7 +40,7 @@ export default function Home({ search }: { search: Searcher }) {
                 </li>
               ))}
             </ul>
-          ) : <p class="shell-count">no entries published.</p>}
+          )}
         </div>
       </div>
     </SiteShell>
