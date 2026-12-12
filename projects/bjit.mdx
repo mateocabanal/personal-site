@@ -1,0 +1,11 @@
+---
+title: BJIT
+date: 2026-12-11
+description: A Brainfuck compiler for ARM64, written in C.
+---
+
+BJIT compiles the whole program to machine code and runs it directly from memory. With `-c`, it writes an ELF executable instead.
+
+In Brainfuck, `>>>>` moves the tape pointer four cells to the right. BJIT folds those four moves into a single ARM64 instruction, `add x9, x9, #4`.
+
+[Source on GitHub](https://github.com/mateocabanal/bjit)

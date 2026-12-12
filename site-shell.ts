@@ -1,5 +1,5 @@
-import type { InputOptions, Post, ShellContext } from "./shell/types.ts";
-import { EMPTY_POSTS_MESSAGE } from "./shell/base.ts";
+import type { Article, InputOptions, ShellContext } from "./shell/types.ts";
+import { createFileSystem } from "./shell/filesystem.ts";
 import { commandNames, getCommand, loadCommand, helpText, parseArgs, ArgumentError } from "./shell/registry.ts";
 import { DEFAULT_LINE_LIMIT, inputError, promptField } from "./shell/input.ts";
 
@@ -22,14 +22,7 @@ function words(text: string) {
 
 export async function mountShell(root: HTMLElement) {
   const response = await fetch(new URL("./shell/posts.json", import.meta.url));
-  if (!response.ok) throw new Error("Post index unavailable");
-  const data = await response.json() as { posts: Post[]; files: string[] };
-  if (!Array.isArray(data.posts) || !Array.isArray(data.files)) throw new Error("Invalid shell index");
-  const posts = data.posts.map(post => {
-    const url = new URL(post.url, location.href);
-    if (url.origin !== location.origin || !/^https?:$/.test(url.protocol)) throw new Error("Invalid post URL");
-    return { ...post, url: url.pathname + url.search + url.hash };
-  });
+  if (!response.ok) throw new Error("Shell index unavailable");
   const form = root.querySelector<HTMLFormElement>(":scope > .shell-form")!;
   const input = form.querySelector<HTMLInputElement>("input")!;
   const output = root.querySelector<HTMLElement>(":scope > .shell-output")!;
@@ -43,7 +36,7 @@ export async function mountShell(root: HTMLElement) {
 
   const history = Array.from(output.querySelectorAll<HTMLElement>("[data-shell-command-line]"), element => element.dataset.shellCommandLine!);
   const cache = new Map<string,string>();
-  let cwd = root.dataset.shellCwd === "/posts" ? "/posts" : "/", historyIndex = history.length, draft = "";
+  let historyIndex = history.length, draft = "";
   let pending: AbortController|undefined;
   let waitingForInput: { submit(): void } | undefined;
 
@@ -54,30 +47,10 @@ export async function mountShell(root: HTMLElement) {
     copy.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
     return [element.dataset.shellFile!, copy];
   }));
-  const files = new Set([...displays.keys(), ...data.files.map(name => "/" + name)]);
-  const postFiles = new Map(posts.map(post => [`/posts/${post.file}`, post]));
+  const fs = createFileSystem(await response.json(), displays.keys(), new URL(location.href), root.dataset.shellCwd);
+  const { files, articles, directories, path, existing, isDirectory } = fs;
 
-  function path(value = ".") {
-    if (value === "~") value = "/";
-    else if (value.startsWith("~/")) value = value.slice(1);
-    const parts = (value.startsWith("/") ? value : `${cwd}/${value}`).split("/");
-    const resolved = [];
-    for (const part of parts) {
-      if (part === "..") resolved.pop();
-      else if (part && part !== ".") resolved.push(part);
-    }
-    return "/" + resolved.join("/");
-  }
-  const isDirectory = (value: string) => value === "/" || value === "/posts";
-  function existing(value: string) {
-    const resolved = path(value);
-    if (isDirectory(resolved) || files.has(resolved) || postFiles.has(resolved)) return resolved;
-    if (postFiles.has(resolved + ".md")) return resolved + ".md";
-    // `open my-post` is convenient from either directory.
-    if (!value.includes("/") && postFiles.has(`/posts/${value.replace(/\.md$/, "")}.md`)) return `/posts/${value.replace(/\.md$/, "")}.md`;
-    throw new Error(`${value}: no such page or directory`);
-  }
-  function updatePrompt() { prompt.textContent = `visitor@web:${cwd === "/" ? "~" : "~" + cwd}$`; }
+  function updatePrompt() { prompt.textContent = `visitor@web:${fs.cwd === "/" ? "~" : "~" + fs.cwd}$`; }
   function append(element: HTMLElement) {
     output.append(element);
     while (output.children.length > 150) output.firstElementChild!.remove();
@@ -134,12 +107,12 @@ export async function mountShell(root: HTMLElement) {
     element.append(label, text);
     append(element);
   }
-  function row(name: string, detail: string, post?: Post|null, command?: string) {
+  function row(name: string, detail: string, article?: Article|null, command?: string) {
     const element = document.createElement("div");
     element.className = "shell-row";
-    const link = document.createElement(post ? "a" : "button");
+    const link = document.createElement(article ? "a" : "button");
     link.textContent = name;
-    if (post) (link as HTMLAnchorElement).href = post.url;
+    if (article) (link as HTMLAnchorElement).href = article.url;
     else { (link as HTMLButtonElement).type = "button"; link.dataset.shellCommand = command ?? ""; }
     element.append(link);
     if (detail) {
@@ -149,18 +122,26 @@ export async function mountShell(root: HTMLElement) {
     }
     append(element);
   }
+  function articleRow(article: Article) {
+    row(article.file, `${article.date}  ${article.title}`, article);
+  }
   function list(value = ".") {
     const resolved = existing(value);
     if (resolved === "/") {
-      row("posts/", `${posts.length} ${posts.length === 1 ? "entry" : "entries"}`, null, "cd /posts");
+      for (const [dir, { entries }] of directories) {
+        row(dir.slice(1) + "/", `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`, null, `cd ${dir}`);
+      }
       for (const name of files) row(name.slice(1), "", null, `cat ${name}`);
-    } else if (resolved === "/posts") {
-      if (!posts.length) return print(EMPTY_POSTS_MESSAGE, "shell-count");
-      for (const post of posts) row(post.file, `${post.date}  ${post.title}`, post);
-    } else if (postFiles.has(resolved)) {
-      const post = postFiles.get(resolved)!;
-      row(post.file, `${post.date}  ${post.title}`, post);
-    } else row(resolved.split("/").at(-1)!, "", null, `cat ${resolved}`);
+      return;
+    }
+    const directory = directories.get(resolved);
+    if (directory) {
+      if (!directory.entries.length) return print(directory.empty, "shell-count");
+      return directory.entries.forEach(articleRow);
+    }
+    const article = articles.get(resolved);
+    if (article) articleRow(article);
+    else row(resolved.split("/").at(-1)!, "", null, `cat ${resolved}`);
   }
   async function read(value: string) {
     const resolved = existing(value);
@@ -177,32 +158,31 @@ export async function mountShell(root: HTMLElement) {
       }
       return print(cache.get(resolved)!);
     }
-    const post = postFiles.get(resolved)!;
+    const article = articles.get(resolved)!;
     if (!cache.has(resolved)) {
-      status.textContent = "reading post…";
-      const page = await fetch(post.url, { signal: pending?.signal });
-      if (!page.ok) throw new Error("could not load this post. try again.");
+      status.textContent = `reading ${article.type}…`;
+      const page = await fetch(article.url, { signal: pending?.signal });
+      if (!page.ok) throw new Error(`could not load this ${article.type}. try again.`);
       const doc = new DOMParser().parseFromString(await page.text(), "text/html");
       const body = doc.querySelector(".article-body");
       if (!body) throw new Error("this page is best read with open.");
       body.querySelectorAll("script, style").forEach(element => element.remove());
       body.querySelectorAll("br").forEach(element => element.replaceWith("\n"));
       body.querySelectorAll("p, h1, h2, h3, h4, h5, h6, pre, li, tr, blockquote").forEach(element => element.append("\n\n"));
-      cache.set(resolved, `${post.title}\n${post.date}\n\n${(body.textContent??"").trim().replace(/\n{3,}/g, "\n\n")}`);
+      cache.set(resolved, `${article.title}\n${article.date}\n\n${(body.textContent??"").trim().replace(/\n{3,}/g, "\n\n")}`);
     }
     print(cache.get(resolved)!);
-    row("[ open full post ]", "", post);
+    row(`[ open full ${article.type} ]`, "", article);
   }
   function changeDirectory(value: string) {
-    const target = existing(value);
-    if (!isDirectory(target)) throw new Error(value + ": is a file");
-    cwd = target;
+    fs.changeDirectory(value);
     updatePrompt();
-    list(cwd);
+    list();
   }
   async function open(value: string) {
     const target = existing(value);
-    if (postFiles.has(target)) location.assign(postFiles.get(target)!.url);
+    const article = articles.get(target);
+    if (article) location.assign(article.url);
     else if (isDirectory(target)) changeDirectory(target);
     else await read(target);
   }
@@ -280,10 +260,11 @@ export async function mountShell(root: HTMLElement) {
       input: (message: string, options?: InputOptions) => readInput(message, signal, options),
       parseArgs, print, progress, append, clear, read, list, path, existing, isDirectory, row,
       changeDirectory, open, help: helpText, signal,
-      get cwd() { return cwd; },
+      get cwd() { return fs.cwd; },
       get history() { return [...history]; },
-      get files() { return [...files, ...postFiles.keys()]; },
-      get posts() { return posts.map(post => ({ ...post })); },
+      get files() { return [...files, ...articles.keys()]; },
+      get posts() { return fs.entries("/posts"); },
+      get projects() { return fs.entries("/projects"); },
     });
   }
   async function run(command: string) {
@@ -355,7 +336,9 @@ export async function mountShell(root: HTMLElement) {
       // The user explicitly requested argument completion. Load only this
       // command; do not apply stale results if they continue editing.
       loadCommand(entry)
-        .then(handler => handler.complete!({ prefix, token, args }, {cwd, files:[...files,...postFiles.keys()],posts:posts.map(post=>({...post}))}))
+        .then(handler => handler.complete!({ prefix, token, args }, {
+          cwd: fs.cwd, files: [...files, ...articles.keys()], posts: fs.entries("/posts"), projects: fs.entries("/projects"),
+        }))
         .then(applyCandidates)
         .catch(error => {
           if (!pending && !input.readOnly && input.value === value && document.activeElement === input) {
@@ -366,12 +349,7 @@ export async function mountShell(root: HTMLElement) {
       return true;
     }
     if (entry?.completion !== "path") return false;
-    const slash = token.lastIndexOf("/");
-    const base = slash >= 0 ? token.slice(0, slash + 1) : "";
-    const directory = path(base || ".");
-    const names = directory === "/" ? ["posts/", ...Array.from(files, file => file.slice(1))] :
-      directory === "/posts" ? posts.map(post => post.file) : [];
-    return applyCandidates(names.map(name => base + name));
+    return applyCandidates(fs.completions(token));
   }
   form.addEventListener("keydown", event => {
     if (event.isComposing) return;

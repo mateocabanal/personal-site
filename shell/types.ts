@@ -1,11 +1,16 @@
 import type { parseArgs } from "./arguments.ts";
 
-export interface Post {
+export interface Article {
   file: string;
   title: string;
   description: string;
   date: string;
   url: string;
+}
+export interface ShellIndex {
+  files: string[];
+  posts: Article[];
+  projects: Article[];
 }
 export interface InputOptions {
   secret?: boolean;
@@ -15,7 +20,7 @@ export interface InputOptions {
   /** UTF-8 byte limit for commands that operate on encoded text. */
   maxBytes?: number;
 }
-export interface ShellContext {
+export interface ShellContext extends CompletionContext {
   parseArgs: typeof parseArgs;
   /** Read a console response. Rejects with AbortError on Ctrl+C. */
   input(prompt: string, options?: InputOptions): Promise<string>;
@@ -29,20 +34,18 @@ export interface ShellContext {
   path(value?: string): string;
   existing(value: string): string;
   isDirectory(value: string): boolean;
-  row(name: string, detail: string, post?: Post | null, command?: string): void;
+  row(name: string, detail: string, article?: Article | null, command?: string): void;
   changeDirectory(value: string): void;
   open(value: string): Promise<void>;
   help(name?: string): string;
   readonly signal: AbortSignal;
-  readonly cwd: string;
   readonly history: string[];
-  readonly files: string[];
-  readonly posts: Post[];
 }
 export interface CompletionContext {
   readonly cwd: string;
   readonly files: string[];
-  readonly posts: Post[];
+  readonly posts: Article[];
+  readonly projects: Article[];
 }
 export interface CompletionRequest {
   prefix: string;

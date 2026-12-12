@@ -1,6 +1,9 @@
 import type { BaseCommand } from "./types.ts";
 
-export const EMPTY_POSTS_MESSAGE = "no posts yet. still writing.";
+export const collections = [
+  { name: "posts", type: "post", empty: "no posts yet. still writing." },
+  { name: "projects", type: "project", empty: "no projects yet." },
+] as const;
 
 // Eager commands needed to navigate the site's virtual filesystem.
 // All command state belongs to the shell context, not to these modules.
@@ -25,7 +28,7 @@ export const baseCommands: BaseCommand[] = [
     execute(_args, ctx) { ctx.print(ctx.cwd); },
   },
   {
-    name: "cat", usage: "cat <file...>", description: "print virtual files or posts", completion: "path",
+    name: "cat", usage: "cat <file...>", description: "print files, posts or projects", completion: "path",
     async execute(args, ctx) {
       if (!args.length) throw new Error("usage: cat <file...>");
       for (const file of args) {
@@ -35,16 +38,16 @@ export const baseCommands: BaseCommand[] = [
     },
   },
   {
-    name: "open", usage: "open <post>", description: "open a post's page (the .md is optional)", completion: "path",
+    name: "open", usage: "open <file>", description: "open a post or project (.md is optional)", completion: "path",
     async execute(args, ctx) {
       if (args.length !== 1) throw new Error("usage: open <file>");
       await ctx.open(args[0]);
     },
   },
-  {
-    name: "posts", usage: "posts", description: "list all published posts",
-    execute(_args, ctx) { ctx.list("/posts"); },
-  },
+  ...collections.map<BaseCommand>(({ name }) => ({
+    name, usage: name, description: `list all published ${name}`,
+    execute(_args, ctx) { ctx.list("/" + name); },
+  })),
   {
     name: "about", usage: "about", description: "read about.txt",
     execute(_args, ctx) { return ctx.read("/about.txt"); },

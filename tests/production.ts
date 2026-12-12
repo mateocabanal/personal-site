@@ -11,7 +11,10 @@ const html = read("index.html");
 assert.match(html, /<script\b[^>]*\bsrc=["']?\/startup\.js\b/);
 assert.match(html, /href=["']?\/fonts\/verite\.woff2\b/);
 const index = JSON.parse(read("shell/posts.json"));
-assert.ok(Array.isArray(index.files) && Array.isArray(index.posts));
+assert.ok(Array.isArray(index.files) && Array.isArray(index.posts) && Array.isArray(index.projects));
+const banner = html.match(/<nav\b[^>]*terminal-banner[^>]*>.*?<\/nav>/s)?.[0] ?? "";
+assert.match(banner, /data-shell-command=["']?projects\b/);
+assert.doesNotMatch(banner, /\[ (about|fonts) \]/);
 
 const files = new Set(readdirSync(root, { recursive: true, encoding: "utf8" }));
 for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js", "backgrounds/webgpu.js",

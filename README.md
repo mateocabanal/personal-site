@@ -45,31 +45,40 @@ Once the DNS check passes and GitHub issues the certificate, turn on
 **Enforce HTTPS** in Settings → Pages.
 
 
-## Writing
+## Writing posts and projects
 
-Create a Markdown or MDX file under `blog/` with frontmatter:
+Create one `.md` or `.mdx` file per post in `blog/` or per project in `projects/`.
+For example, save the following as `projects/emulator.md`.
 
-```yaml
+```md
 ---
-title: My first entry
+title: CPU emulator
 date: 2026-12-10
-description: A short summary.
+description: A small emulator for experimenting with instruction sets.
 ---
+
+The emulator runs one instruction at a time.
 ```
 
-The homepage automatically lists published entries in reverse chronological order. The shared TSX layout handles the article heading, navigation and styles. Set `draft: true` to exclude a post from production. The site uses native CSS and self-hosted fonts, with a phosphor-green CRT theme.
+The homepage lists each collection newest first. Both use the same article
+layout and support `draft: true` to exclude an entry from production.
+The example builds to `/projects/emulator/` and appears in `ls projects` as
+`emulator.md`. The terminal uses the `.md` extension for both source formats.
+Use `cat projects/emulator.md` to read it inline or `open projects/emulator`
+to visit its page.
 
 
 ## Website terminal
 
 The entire page is one terminal transcript with a small, browser-side command prompt. It supports
-`help`, `ls`, `cd`, `pwd`, `cat`, `open`, `posts`, `about`, `clear`, and `history` as base commands. Optional utilities such as `bg` and `echo` are loaded on demand.
+`help`, `ls`, `cd`, `pwd`, `cat`, `open`, `posts`, `projects`, `about`, `clear`, and `history` as base commands. Optional utilities such as `bg` and `echo` are loaded on demand.
 Press Enter to run a command. The input has no visible submit button or underline.
 Use Tab to complete names and the arrow keys to recall commands.
 
-The homepage starts with `cat banner.txt` and `ls posts`. These two commands also
-seed the history. Run `about` or `cat about.txt`, or click **[ about ]** in the
-banner, to read the introduction. `clear` (or Ctrl+L) clears everything above
+The homepage starts with `cat banner.txt`, `ls posts` and `ls projects`.
+These commands also seed the history. The banner shortcuts `posts` and
+`projects` list their directories from anywhere. Run `about` to read the
+introduction or `font` to browse fonts. `clear` (or Ctrl+L) clears everything above
 the prompt. Use `cat /banner.txt` to restore the navigation bar.
 
 ### Adding virtual files
@@ -82,20 +91,20 @@ The shell lists it in `ls ~`, completes its name with Tab and reads it with
 
 Use a filename starting with a letter or number, followed by letters, numbers,
 dots, underscores or hyphens. The shell reserves `banner.txt` for the navigation
-bar and `posts` for the generated directory. Files in `shell/files/` are public
+bar and `posts` and `projects` for the generated directories. Files in `shell/files/` are public
 at the corresponding URL, even when they don't appear in the transcript.
 
-The virtual home contains `banner.txt`, `about.txt`, `README.txt`, and `posts/`. Published posts
-appear as virtual Markdown filenames. `cat` reads a post inside the terminal;
-`open` and the clickable listing entries visit its normal page. No posts are fabricated
-when the blog is empty.
+The virtual home contains `banner.txt`, `about.txt`, `README.txt`, `posts/` and
+`projects/`. If a post and a project share a filename, use the directory
+name to select one, for example `open /projects/emulator`. A bare filename
+checks the current directory first, then posts, then projects.
 
 A small loader is included on each page. The command handler and generated
 `/shell/posts.json` index load only when the prompt is focused or used. The index
 lists filenames. The shell fetches and caches text on the first read. Article bodies
 load on demand. The index uses generated page URLs, including custom
-permalinks, and excludes drafts from production. Article pages show the formatted MDX article
-as `cat` output and start the prompt in `/posts`. Terminal history lasts for the current page.
+permalinks, and excludes drafts from production. Article pages show the formatted article
+as `cat` output and start the prompt in `/posts` or `/projects`. Terminal history lasts for the current page.
 
 This is a site navigation UI, with no server shell, OS image, WebAssembly runtime, or
 terminal library. Typed commands and fetched files render as plain text. The
@@ -151,8 +160,8 @@ not from arbitrary user-entered module paths.
 | `ctx.path(value)` / `ctx.existing(value)` | Resolve / validate a path |
 | `ctx.isDirectory(path)` | Test a resolved path |
 | `ctx.changeDirectory(path)` / `ctx.open(path)` | Navigate the virtual filesystem |
-| `ctx.row(name, detail, post, command)` | Render a clickable row (pass null for post to execute a command) |
-| `ctx.cwd`, `ctx.history`, `ctx.files`, `ctx.posts` | Current directory and snapshots of shell data |
+| `ctx.row(name, detail, article, command)` | Render a clickable row (pass null for article to execute a command) |
+| `ctx.cwd`, `ctx.history`, `ctx.files`, `ctx.posts`, `ctx.projects` | Current directory and snapshots of shell data |
 | `ctx.signal` | AbortSignal for the execution; pass to fetch or check throwIfAborted() to support Ctrl+C |
 
 Throw an Error to display a command error. Keep typed input as text rather
