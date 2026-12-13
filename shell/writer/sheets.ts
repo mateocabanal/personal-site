@@ -74,7 +74,7 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
         }).querySelector("input")!;
       input.select();
     },
-    post(create: (name: string, text: string) => void, blank?: () => void) {
+    post(create: (name: string, text: string) => void) {
       const formEl = form("New blog post", `
         <label>Title<input name="title" required autofocus></label>
         <label>Description<input name="description"></label>
@@ -90,12 +90,17 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
       const now = new Date();
       date.value = new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       title.oninput = () => { name.placeholder = slug(title.value) + ".md"; };
-      if (blank) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = "[ blank file ]";
-        button.onclick = () => { close(); blank(); };
-        formEl.append(button);
+    },
+    menu(command: (name: string) => void) {
+      show("writer", `<div class="palette">
+        <button data-action="post">New post</button><button data-action="new">Blank file</button>
+        <button data-action="open">Open</button><button data-action="save">Save</button>
+        <button data-action="format">Format</button><button data-action="outline">Outline</button>
+        <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
+        <button data-action="help">Key reference</button><button data-action="quit">Quit</button>
+      </div>`);
+      for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-action]")) {
+        button.onclick = () => { close(); command(button.dataset.action!); };
       }
     },
     format(apply: (kind: Format) => void) {

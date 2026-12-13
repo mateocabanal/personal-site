@@ -3,18 +3,16 @@ import { createEditor } from "./editor.ts";
 import { documentFile, download, filename, readFile } from "./files.ts";
 import type { Format } from "./format.ts";
 import { layout } from "./layout.ts";
-import { article, render } from "./preview.ts";
+import { article } from "./preview.ts";
 import { sheets } from "./sheets.ts";
-
-type Pane = "source" | "preview" | "split";
 
 export async function write(name: string, signal: AbortSignal) {
   const root = layout();
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  const parent = find(".buffer"), paper = find(".paper"), preview = find("article");
+  const parent = find(".buffer");
   const picker = find<HTMLInputElement>("input[type=file]");
   const sheet = find<HTMLDialogElement>(".sheet");
-  const message = find(".command span");
+  const message = find(".notice");
   const mode = find('[data-do="mode"]');
   const controller = new AbortController();
   const lifetime = { signal: controller.signal };
@@ -22,29 +20,17 @@ export async function write(name: string, signal: AbortSignal) {
   const promise = new Promise<void>(done => { resolve = done; });
   let editor!: ReturnType<typeof createEditor>;
   let current = documentFile(name), text = "", saved = "";
-  let pane: Pane = matchMedia("(max-width: 800px)").matches ? "source" : "split";
-  let previewTimer = 0, messageTimer = 0, request = 0;
+  let countTimer = 0, messageTimer = 0, request = 0;
   const panels = sheets(sheet, focus);
 
   function focus() {
-    if (pane === "preview") paper.focus();
-    else editor.view.focus();
-  }
-
-  function hint() {
-    const value = mode.textContent ?? "";
-    const small = root.clientWidth < 580;
-    message.textContent = pane === "preview" ? "Esc  back to editor" :
-      small ? (value === "NORMAL" ? "i insert   :w save   :q quit" : "Esc normal   Ctrl+S save") :
-      value === "INSERT" ? "Esc  normal    Ctrl+S  download" :
-      value.startsWith("VISUAL") ? "y  yank    d  cut    :format  style    Esc  normal" :
-      "i  insert    v  select    /  search    :w  save    :q  quit";
+    editor.view.focus();
   }
 
   function notify(value: string) {
     message.textContent = value;
     window.clearTimeout(messageTimer);
-    messageTimer = window.setTimeout(hint, 5000);
+    messageTimer = window.setTimeout(() => { message.textContent = ""; }, 5000);
   }
 
   function updateFile() {
@@ -52,36 +38,12 @@ export async function write(name: string, signal: AbortSignal) {
     find(".modified").textContent = text === saved ? "" : "[+]";
   }
 
-  function refresh() {
-    window.clearTimeout(previewTimer);
+  function countWords() {
+    window.clearTimeout(countTimer);
     const data = article(text);
     const words = data.body.match(/\S+/g)?.length ?? 0;
     find(".counts").textContent = words + (words === 1 ? " word" : " words") +
       (words ? "  /  " + Math.ceil(words / 220) + " min" : "");
-    if (pane === "source") return;
-    find(".welcome").hidden = !!text;
-    preview.hidden = !text;
-    if (!text) preview.replaceChildren();
-    else {
-      try { render(preview, data); }
-      catch { preview.textContent = "Preview unavailable. Your source is still editable."; }
-    }
-  }
-
-  function changePane(next: Pane) {
-    pane = next;
-    root.dataset.pane = pane;
-    for (const button of root.querySelectorAll<HTMLButtonElement>(".views button")) {
-      button.setAttribute("aria-pressed", String(button.dataset.do === pane));
-    }
-    refresh();
-    hint();
-    editor.view.requestMeasure();
-    focus();
-  }
-
-  function reveal() {
-    if (pane === "preview") changePane("source");
   }
 
   function replace(file: ReturnType<typeof documentFile>, draft = false) {
@@ -89,14 +51,13 @@ export async function write(name: string, signal: AbortSignal) {
     current = file;
     text = current.text;
     saved = draft ? "" : text;
-    paper.scrollTop = 0;
+    message.textContent = "";
     updateFile();
     editor = createEditor(parent, text, {
       command,
       mode(value) {
         mode.textContent = value.toUpperCase();
         root.dataset.mode = value;
-        hint();
       },
       position(line, column, lines) {
         find(".position").textContent = `${line}:${column}  ${Math.round(100 * line / lines)}%`;
@@ -104,17 +65,12 @@ export async function write(name: string, signal: AbortSignal) {
       change(value) {
         text = value;
         updateFile();
-        window.clearTimeout(previewTimer);
-        previewTimer = window.setTimeout(refresh, 120);
+        window.clearTimeout(countTimer);
+        countTimer = window.setTimeout(countWords, 120);
       },
     });
-    const scroll = editor.view.scrollDOM;
-    scroll.onscroll = () => {
-      if (pane !== "split") return;
-      const fraction = scroll.scrollTop / Math.max(1, scroll.scrollHeight - scroll.clientHeight);
-      paper.scrollTop = fraction * (paper.scrollHeight - paper.clientHeight);
-    };
-    changePane(pane === "preview" ? "source" : pane);
+    countWords();
+    focus();
     if (draft) {
       editor.view.dispatch({ selection: { anchor: text.length }, scrollIntoView: true });
       editor.insert();
@@ -146,7 +102,6 @@ export async function write(name: string, signal: AbortSignal) {
   }
 
   function format(kind: Format) {
-    reveal();
     if (kind === "link" || kind === "image") return panels.destination(kind, url => editor.format(kind, url));
     if (kind === "block") return panels.language(language => editor.format(kind, language));
     editor.format(kind);
@@ -165,20 +120,16 @@ export async function write(name: string, signal: AbortSignal) {
         case "rename": panels.rename(current.name, name => { current.name = name; updateFile(); }); break;
         case "edit": case "open": focus(); picker.click(); break;
         case "new": guard(blank); break;
-        case "create": case "post":
-          guard(() => panels.post((name, body) => replace(documentFile(name, body), true),
-            action === "create" ? blank : undefined));
+        case "post":
+          guard(() => panels.post((name, body) => replace(documentFile(name, body), true)));
           break;
-        case "source": case "preview": case "split": changePane(action); break;
+        case "menu": panels.menu(command); break;
         case "help": panels.help(); break;
         case "format": panels.format(format); break;
         case "outline": panels.outline(text, line => {
-          reveal();
           editor.view.dispatch({ selection: { anchor: editor.view.state.doc.line(line).from }, scrollIntoView: true });
         }); break;
-        case "insert": reveal(); editor.insert(); break;
         case "mode":
-          reveal();
           if (mode.textContent === "NORMAL") editor.insert();
           else editor.escape();
           break;
@@ -196,15 +147,14 @@ export async function write(name: string, signal: AbortSignal) {
     event.stopPropagation();
     const button = (event.target as Element).closest("button");
     if (!button || !root.contains(button) || sheet.contains(button)) return;
-    if (button.dataset.format) format(button.dataset.format as Format);
-    else if (button.dataset.do) command(button.dataset.do === "new" ? "create" : button.dataset.do);
+    if (button.dataset.do) command(button.dataset.do);
   };
   // Tapping the text surface with no hardware keyboard should allow typing.
   parent.addEventListener("pointerup", event => {
     if (event.pointerType === "touch" && mode.textContent === "NORMAL") editor.insert();
   });
-  // Keep visual selections intact while using the format bar.
-  find(".tools").onmousedown = event => event.preventDefault();
+  // Opening a menu should preserve the current Vim visual selection.
+  find(".status").onmousedown = event => event.preventDefault();
   root.oncancel = event => { event.preventDefault(); focus(); };
   root.addEventListener("keydown", event => {
     if (sheet.open || event.isComposing) return;
@@ -214,12 +164,9 @@ export async function write(name: string, signal: AbortSignal) {
       event.preventDefault();
       event.stopPropagation();
       command(key === "s" ? "write" : "open");
-    } else if (key === "escape" && pane === "preview") {
-      event.preventDefault();
-      changePane("source");
     } else if (event.key === "F1") {
       event.preventDefault();
-      panels.help();
+      panels.menu(command);
     }
   }, true);
   picker.onchange = () => {
@@ -263,7 +210,7 @@ export async function write(name: string, signal: AbortSignal) {
     await promise;
   } finally {
     controller.abort();
-    window.clearTimeout(previewTimer);
+    window.clearTimeout(countTimer);
     window.clearTimeout(messageTimer);
     editor?.destroy();
     root.close();

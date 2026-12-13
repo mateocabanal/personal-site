@@ -88,6 +88,12 @@ Run `writer` at the website prompt to start a blank Markdown buffer or
 Press `i` to type and Escape to return to Vim Normal mode. On a touch screen,
 tap the editor to type and the mode label to return to Normal mode.
 
+Write and read in the same buffer. Headings, emphasis and links reveal their
+Markdown on the active line. A matching closing fence immediately frames the
+code block and shows its language. You can edit the highlighted code directly.
+Move onto either fence to edit it. Tables, equations and blog headers render
+when you move out of them. Click a rendered block to edit its source.
+
 | Normal mode | Action |
 | --- | --- |
 | `:post` | Create a blog post with title, description, date and `draft: true` |
@@ -99,7 +105,7 @@ tap the editor to type and the mode label to return to Normal mode.
 | `v` / `V` | Select characters or lines for editing and formatting |
 | `:format` | Insert or format headings, lists, links, code, tables, equations and more |
 | `:outline` | Jump to a Markdown heading |
-| `:split` / `:source` / `:preview` | Change layout |
+| `:menu` or F1 | Open the writer menu |
 | `:help` | Show key bindings |
 
 The buffer stays in memory. Download a copy before closing the tab.
@@ -108,7 +114,7 @@ push to Git or publish anything. Supported extensions are `.md`, `.markdown`,
 `.mdx` and `.txt`. To use a downloaded draft here, place it in `blog/` and
 review it with `bun run serve`. Remove the draft flag when ready.
 
-The preview renders Markdown with HTML disabled. MDX components appear as
+Rendering runs in the browser with HTML disabled. MDX components appear as
 text and external images as labels. Equations load KaTeX on demand and
 use native MathML. The editor lives in `shell/writer/`. The Lume plugin
 `_plugins/writer.ts` bundles CodeMirror, Vim bindings and editor styles into

@@ -1,7 +1,6 @@
 import MarkdownIt from "markdown-it";
 import footnotes from "markdown-it-footnote";
 import { isMap, parseDocument } from "yaml";
-import { paintCode } from "./language.ts";
 
 // Uploaded Markdown is data. Disable HTML/MDX, keep links inert and never
 // issue a request for an author's image URL, even in a detached document.
@@ -42,7 +41,7 @@ export function outline(text: string) {
     : []);
 }
 
-export function render(target: HTMLElement, data: ReturnType<typeof article>) {
+export function render(target: HTMLElement, data: ReturnType<typeof article>, measure: () => void) {
   const { title, date, draft, description, body, error } = data;
   const header = document.createElement("header");
   for (const [tag, value] of [
@@ -57,13 +56,13 @@ export function render(target: HTMLElement, data: ReturnType<typeof article>) {
   const content = document.createElement("div");
   content.className = "prose";
   content.innerHTML = md.render(body);
-  for (const code of content.querySelectorAll<HTMLElement>("pre > code")) {
-    paintCode(code, code.className.replace(/^language-/, ""));
-  }
+  for (const image of content.querySelectorAll("img")) image.onload = measure;
   target.replaceChildren(header, content);
   if (body.includes("$$") || content.querySelector(".language-math") || content.textContent?.includes("\\(")) {
     void import("./math.ts").then(({ typeset }) => {
-      if (content.isConnected) typeset(content);
+      if (!content.isConnected) return;
+      typeset(content);
+      measure();
     }).catch(() => { /* Keep readable equation source when the optional chunk is offline. */ });
   }
 }

@@ -1,9 +1,10 @@
 import { EditorView, drawSelection, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, placeholder } from "@codemirror/view";
-import { EditorState } from "@codemirror/state";
+import { EditorSelection, EditorState, type SelectionRange } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching } from "@codemirror/language";
 import { vim, getCM, Vim } from "@replit/codemirror-vim";
 import { formatting, type Format } from "./format.ts";
+import { liveMarkdown } from "./live.ts";
 import { sourceLanguage } from "./language.ts";
 
 interface Callbacks {
@@ -18,7 +19,7 @@ interface Callbacks {
 const handlers = new WeakMap<object, Callbacks>();
 for (const [name, prefix] of Object.entries({
   write: "w", quit: "q", edit: "e", wq: "wq", xit: "x", new: "new", post: "post",
-  help: "h", preview: "pre", split: "sp", source: "source", outline: "out", format: "form",
+  help: "h", menu: "menu", outline: "out", format: "form",
 })) {
   Vim.defineEx(name, prefix, (cm, params) => {
     const arg = params.argString?.trim() ?? "";
@@ -27,11 +28,26 @@ for (const [name, prefix] of Object.entries({
   });
 }
 
+// Block widgets behave like folds to CodeMirror. Keep j/k and the arrow keys
+// from skipping their source lines, while retaining wrapping and page motions.
+class WriterView extends EditorView {
+  override moveVertically(start: SelectionRange, forward: boolean, distance?: number) {
+    const next = super.moveVertically(start, forward, distance);
+    if (distance !== undefined) return next;
+    const { doc } = this.state;
+    const here = doc.lineAt(start.head);
+    if (Math.abs(doc.lineAt(next.head).number - here.number) <= 1) return next;
+    const target = doc.line(here.number + (forward ? 1 : -1));
+    const column = Math.min(start.head - here.from, target.length);
+    return EditorSelection.cursor(target.from + column, 0, undefined, next.goalColumn);
+  }
+}
+
 export function createEditor(parent: HTMLElement, doc: string, callbacks: Callbacks) {
-  const view = new EditorView({
+  const view = new WriterView({
     parent, doc,
     extensions: [
-      vim(), lineNumbers(), drawSelection(), history(), sourceLanguage,
+      vim(), lineNumbers(), drawSelection(), history(), sourceLanguage, liveMarkdown,
       // Leave two cells in the placeholder itself for Vim's block cursor.
       placeholder("\u00a0\u00a0" + (matchMedia("(pointer: coarse)").matches ? "Tap to write" : "Press i to start writing")),
       highlightActiveLine(), highlightActiveLineGutter(), bracketMatching(),
