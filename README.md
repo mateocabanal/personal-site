@@ -81,6 +81,43 @@ You can type `ls projects` or `projects` from any page. Run `about` to read the
 introduction or `font` to browse fonts. `clear` (or Ctrl+L) clears everything above
 the prompt. Use `cat /banner.txt` to restore the navigation bar.
 
+### Peer-to-peer file transfer
+
+Open the terminal in two browsers on HTTPS or localhost. Keep both tabs open.
+
+1. Run `p2p send` and choose one file. Copy the one-time code and share it
+   privately with the intended recipient. Anyone with the code can receive the file.
+2. On the other device, run `p2p receive` and enter the code at the hidden
+   prompt within five minutes. Check the name and size, then type `y` to accept.
+   Pressing Enter alone declines.
+3. Click **download** when the file arrives. The sender gets a receipt when the
+   receiving browser has the complete file, before it is saved to disk.
+
+The receiver buffers the file in memory, so transfers are limited to 128 MiB.
+Use Ctrl+C or **cancel** to stop. Start again with a new code after an interruption.
+
+[PeerJS Cloud](https://peerjs.com/server/cloud) handles signaling. Google and
+Cloudflare STUN help WebRTC find a direct path. Peers and connection services
+may see your IP address. The browsers use the code to derive separate routing IDs
+and authenticate the WebRTC certificate fingerprints with HMAC-SHA-256. The
+filename and bytes travel over the encrypted data channel after verification.
+
+On networks that require a relay, use `p2p send --turn` or `p2p receive --turn`.
+Paste temporary WebRTC credentials from your TURN provider at the hidden prompt.
+It accepts an `RTCIceServer` object with `urls`, `username` and `credential`, an
+array of servers, or a JSON response containing `iceServers`. Use short-lived
+credentials, never a provider API key. Each browser uses its own settings for
+that transfer only. [PeerJS retired its public TURN service](https://github.com/orgs/peers/discussions/1172),
+so the default configuration uses STUN only.
+
+For automatic relay fallback, set the `P2P_TURN_ENDPOINT` build environment
+variable (or the GitHub Actions repository variable of the same name) to a public
+HTTPS URL. The browser makes a GET request on each transfer and expects the same
+JSON as the prompt. Allow the site origin through CORS and issue short-lived
+credentials with rate limits. The URL is public in the built JavaScript. Keep
+provider keys on the server. If the endpoint fails, the transfer still tries a
+direct connection. An explicit `--turn` overrides the endpoint.
+
 ### Writer
 
 Run `writer` at the website prompt to start a blank Markdown buffer or
@@ -302,8 +339,8 @@ as `cat` output and start the prompt in `/posts` or `/projects`. Terminal histor
 
 This is a site navigation UI, with no server shell, OS image, WebAssembly runtime, or
 terminal library. Typed commands and fetched files render as plain text. The
-banner replays its static markup. Commands cannot access the
-host filesystem or execute code. No additional dependencies are required.
+banner replays its static markup. Utilities such as `writer` and `p2p` can read
+local files you explicitly select in the browser's file picker.
 
 
 
@@ -359,8 +396,8 @@ not from arbitrary user-entered module paths.
 | `ctx.signal` | AbortSignal for the execution; pass to fetch or check throwIfAborted() to support Ctrl+C |
 
 Throw an Error to display a command error. Keep typed input as text rather
-than assigning it to innerHTML. These modules run entirely in the browser:
-they do not access the visitor's real filesystem or run OS commands.
+than assigning it to innerHTML. These modules run entirely in the browser.
+They can ask the visitor to choose files and cannot run OS commands.
 
 For argument completion, add `"completion":"path"` or
 `"completion":"command"` to the metadata for the built-in completers.

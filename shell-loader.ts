@@ -148,9 +148,9 @@ if (root) {
     const command = input.value;
     submitting = true;
     input.readOnly = true;
-    // Include the first shell download as well as the command and worker.
+    // Include the first shell download as well as the command and its work.
     // Interactive questions temporarily take over this row.
-    if (/^\s*mcrypt(?:\s|$)/.test(command)) form.dataset.shellWorking = "";
+    if (/^\s*(?:mcrypt|p2p)(?:\s|$)/.test(command)) form.dataset.shellWorking = "";
     updateCursor();
     input.focus({ preventScroll: true });
     try {

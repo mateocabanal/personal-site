@@ -74,6 +74,7 @@
     "katex": "0.19.1",
     "markdown-it": "15.0.3",
     "markdown-it-footnote": "^4.0.0",
+    "peerjs": "1.5.5",
     "remark-gfm": "4.0.1",
     "rollup": "^4.70.2",
     "typescript": "^6",

@@ -89,7 +89,17 @@ site.use(wellKnown({}));
 site.use(purgecss());
 // Generate the command manifest before minification strips metadata comments.
 site.use(shellCommands());
-site.use(browserTypescript());
+// Only a public endpoint belongs in the browser bundle, never a TURN API key.
+const turnEndpoint = process.env.P2P_TURN_ENDPOINT?.trim() ?? "";
+if (turnEndpoint) {
+  const url = URL.parse(turnEndpoint);
+  if (url?.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("P2P_TURN_ENDPOINT must be a public HTTPS URL without credentials, query or fragment.");
+  }
+}
+site.use(browserTypescript({
+  "/shell/commands/p2p/peer.js": { "process.env.P2P_TURN_ENDPOINT": JSON.stringify(turnEndpoint) },
+}));
 const writerBundles = writer();
 site.use(writerBundles.editor);
 if (process.env.LUME_LIVE_RELOAD !== "true") site.use(browserBundles());

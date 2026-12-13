@@ -16,6 +16,14 @@ assert.ok(Array.isArray(index.files) && Array.isArray(index.posts) && Array.isAr
 const indexVersion = createHash("sha256").update(read("shell/posts.json")).digest("hex").slice(0, 12);
 
 const files = new Set(readdirSync(root, { recursive: true, encoding: "utf8" }));
+// Help and completion must work without downloading or starting PeerJS.
+assert.match(read("site-shell.js"), /import\(["']\.\/shell\/commands\/p2p\.js\?v=[a-f0-9]{12}["']\)/);
+const p2p = read("shell/commands/p2p.js");
+assert.match(p2p, /import\(["']\.\/p2p\/peer\.js\?v=[a-f0-9]{12}["']\)/);
+assert.doesNotMatch(read("startup.js") + read("site-shell.js") + p2p, /0\.peerjs\.com/);
+assert.match(read("shell/commands/p2p/peer.js"), /0\.peerjs\.com/);
+assert.doesNotMatch(read("shell/commands/p2p/peer.js"), /process\.env\.P2P_TURN_ENDPOINT/);
+
 // A syntactically valid Vim command can still fail at module initialization.
 // Smoke-test the emitted entry and require a lazy edge from the registry.
 assert.match(read("site-shell.js"), /import\(["']\.\/shell\/commands\/writer\.js\?v=[a-f0-9]{12}["']\)/);
