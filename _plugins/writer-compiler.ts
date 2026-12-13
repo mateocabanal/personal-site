@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { dirname, join } from "node:path";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const resolve = createRequire(import.meta.url).resolve;
@@ -20,6 +20,10 @@ export function typeLibraries() {
   }
   include("es2022.full");
   libs["/hooks.ts"] = read(resolve("#hooks"));
+  const ui = dirname(resolve("#ui"));
+  for (const file of readdirSync(ui).filter(name => /\.tsx?$/.test(name))) {
+    libs["/ui/" + file] = read(join(ui, file));
+  }
   for (const file of ["jsx-runtime.d.ts", "html.ts", "css.ts"]) {
     libs["/node_modules/@lumeland/ssx/" + file] = read(join(ssx, file));
   }

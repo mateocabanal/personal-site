@@ -90,6 +90,7 @@ for (const file of files) {
     assert.notEqual(file, "startup.js", "Initial module must load without an import waterfall");
     const source = String(node.source.value);
     assert.notEqual(source, "#hooks", "Unresolved #hooks in " + file);
+    assert.notEqual(source, "#ui", "Unresolved #ui in " + file);
     if (source.startsWith(".")) checkModule(source, file);
   }
   for (const [, source] of code.matchAll(/\bimport\(["'](\.[^"']+)["']\)/g)) checkModule(source, file);

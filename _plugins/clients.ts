@@ -1,9 +1,10 @@
 import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, relative } from "node:path";
 import type Site from "@lumeland/core/site.ts";
 import type { Root } from "mdast";
 import { clientPath } from "#hooks";
+import { clientSource } from "../shell/writer/compiler/client-source.ts";
 import { parseMdx } from "../shell/writer/compiler/mdx.ts";
 
 // MDX evaluates bare imports relative to @mdx-js/mdx's run.js. Resolve
@@ -13,8 +14,8 @@ export function mdxHooks() {
     for (const node of root.children) {
       if (node.type !== "mdxjsEsm") continue;
       for (const statement of node.data?.estree?.body ?? []) {
-        if (statement.type === "ImportDeclaration" && statement.source.value === "#hooks") {
-          statement.source.value = import.meta.resolve("#hooks");
+        if (statement.type === "ImportDeclaration" && (statement.source.value === "#hooks" || statement.source.value === "#ui")) {
+          statement.source.value = import.meta.resolve(statement.source.value);
           delete statement.source.raw;
         }
       }
@@ -33,6 +34,10 @@ export default function clients() {
       if (page.sourcePath.endsWith(".mdx") && doc.querySelector("[data-mdx-mount]")) {
         entries.add(page.sourcePath.slice(1));
       }
+      for (const root of doc.querySelectorAll("[data-ui-root]")) {
+        const src = root.getAttribute("data-ui-root")!.split(":")[0];
+        entries.add(src === "mdx" ? page.sourcePath.slice(1) : clientPath(src));
+      }
       for (const marker of doc.querySelectorAll("template[data-client]")) {
         entries.add(clientPath(marker.getAttribute("data-client")!));
         marker.remove();
@@ -44,6 +49,9 @@ export default function clients() {
         const { outputFiles, metafile } = await build({
           stdin: { contents, resolveDir: site.src() },
           plugins: [{ name: "inline-mdx-hooks", setup(builder) {
+            builder.onLoad({ filter: /\.tsx$/ }, async ({ path }) => ({
+              contents: clientSource(await readFile(path, "utf8"), relative(site.src(), path)), loader: "tsx",
+            }));
             builder.onLoad({ filter: /\.mdx$/ }, async ({ path }) => ({
               contents: parseMdx(await readFile(path, "utf8")).client(), loader: "js",
             }));

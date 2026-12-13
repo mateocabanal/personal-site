@@ -10,8 +10,10 @@ export function inlineHooks() {
     const statements = root.children.flatMap(node =>
       node.type === "mdxjsEsm" ? node.data?.estree?.body ?? [] : []);
     let source: ImportDeclaration | undefined;
+    let ui: ImportDeclaration | undefined;
     const mounts = new Set<string>();
     for (const node of statements) {
+      if (node.type === "ImportDeclaration" && node.source.value === "#ui") ui = node;
       if (node.type !== "ImportDeclaration" || node.source.value !== "#hooks") continue;
       for (const spec of node.specifiers) {
         if (spec.type === "ImportSpecifier" && spec.imported.type === "Identifier" && spec.imported.name === "useMount") {
@@ -20,13 +22,21 @@ export function inlineHooks() {
         }
       }
     }
-    if (!source) return;
+    if (!source && !ui) return;
 
     const helper = "__mdxHookComponent";
-    let used = false;
+    let used = false, client = false;
     function wrap(name: string, fn: Expression): Expression | undefined {
       if (!/^[A-Z]/.test(name) || (fn.type !== "FunctionExpression" && fn.type !== "ArrowFunctionExpression")) return;
-      if (fn.body.type !== "BlockStatement" || !fn.body.body.some(statement => {
+      if (fn.body.type !== "BlockStatement") return;
+      const first = fn.body.body[0];
+      if (ui && first?.type === "ExpressionStatement" && first.expression.type === "Literal" &&
+          first.expression.value === "use client") {
+        client = true;
+        return { type: "CallExpression", callee: id("__siteUI"), optional: false,
+          arguments: [{ type: "Literal", value: "mdx:" + name }, fn] };
+      }
+      if (!fn.body.body.some(statement => {
         const call = statement.type === "ExpressionStatement" && statement.expression;
         return call && call.type === "CallExpression" && call.callee.type === "Identifier" && mounts.has(call.callee.name);
       })) return;
@@ -48,6 +58,7 @@ export function inlineHooks() {
         }
       }
     }
-    if (used) source.specifiers.push({ type: "ImportSpecifier", imported: id("mdxComponent"), local: id(helper) });
+    if (client) ui!.specifiers.push({ type: "ImportSpecifier", imported: id("uiComponent"), local: id("__siteUI") });
+    if (used) source!.specifiers.push({ type: "ImportSpecifier", imported: id("mdxComponent"), local: id(helper) });
   };
 }

@@ -160,17 +160,6 @@ a:focus-visible { outline: 2px solid var(--bright); outline-offset: 4px; }
   padding: .3rem 10px;
   font-size: var(--content-size);
 }
-.terminal-banner a, .terminal-banner button[data-shell-command] {
-  display: inline-block;
-  color: var(--bright);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.terminal-banner a:hover, .terminal-banner button[data-shell-command]:hover {
-  background: var(--phosphor);
-  color: var(--screen);
-  text-shadow: none;
-}
 main { flex: 1; min-width: 0; }
 .terminal-screen main { display: flex; flex-direction: column; }
 .prompt { color: var(--bright); margin: 0 0 .8rem; overflow-wrap: anywhere; }
@@ -233,10 +222,10 @@ h1, h2, h3 { font-size: inherit; margin: 0; }
 
 /* The whole document is terminal scrollback. Commands load on first interaction. */
 .web-shell { flex: 1; min-width: 0; }
-.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button) { font: inherit; color: var(--bright); background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
-.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):hover { background: var(--phosphor); color: var(--screen); text-shadow: none; }
-.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
-.web-shell :is(.shell-form button, button[data-shell-command], .shell-row button):disabled { opacity: .5; cursor: wait; }
+.web-shell :is(.shell-form button, button[data-shell-command]:not(.ui-action), .shell-row button) { font: inherit; color: var(--bright); background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
+.web-shell :is(.shell-form button, button[data-shell-command]:not(.ui-action), .shell-row button):hover { background: var(--phosphor); color: var(--screen); text-shadow: none; }
+.web-shell :is(.shell-form button, button[data-shell-command]:not(.ui-action), .shell-row button):focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+.web-shell :is(.shell-form button, button[data-shell-command]:not(.ui-action), .shell-row button):disabled { opacity: .5; cursor: wait; }
 .shell-hint, .shell-status { color: var(--muted); font-size: inherit; margin: .2rem 0 .6rem; }
 .shell-hint button { text-decoration: underline; text-underline-offset: .2em; }
 .shell-status:empty { display: none; }

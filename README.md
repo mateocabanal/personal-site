@@ -214,7 +214,7 @@ The current paragraph shows both source and output. Move off the paragraph
 to read it, or return with the cursor to edit it. A default TSX component uses
 props from the first matching MDX import when available, otherwise it renders
 with empty props. Inline messages report syntax, type and rendering errors.
-The preview resolves `#hooks` and relative TypeScript imports within the open project.
+The preview resolves `#ui`, `#hooks` and relative TypeScript imports within the open project.
 The full Lume build supplies site data, plugins and any external packages.
 
 The compiler loads in a worker when you open MDX, TypeScript or TSX.
@@ -227,6 +227,67 @@ labels and loads KaTeX on demand for equations.
 Use `:export` to preserve imports. Review the source before extracting the
 ZIP into your local site, then run `bun run serve` to check the draft.
 Remove `draft: true` when ready to publish.
+
+### Article controls
+
+Use a `.mdx` file for interactive articles. In the terminal, `writer example.mdx`
+opens a blank buffer. Press `i`, paste the following example and choose **Run**
+beneath the rendered counter.
+
+```mdx
+import { Button, ButtonGroup, Output, Panel, ref } from "#ui"
+
+export function Counter({ start = 0 }) {
+  "use client"
+  const output = ref()
+  let count = start
+  function step() { output.current.value = String(++count) }
+  return (
+    <Panel title="Counter">
+      <ButtonGroup>
+        <Button onClick={step}>step</Button>
+        <Output ref={output}>{start}</Output>
+      </ButtonGroup>
+    </Panel>
+  )
+}
+
+<Counter start={4} />
+
+<Counter />
+```
+
+Each copy keeps its own count. The build renders the initial output and
+disabled controls. The browser runs the function once per instance to bind
+the refs and events, then enables the controls. Handlers change the DOM
+explicitly. Read `ref.current` after mount. An ordinary `ref()` points to
+an output. TSX can name another native element with `ref<HTMLInputElement>()`.
+
+Move the import and function to `_includes/components/Counter.tsx` to reuse it.
+Keep `"use client"` as the first statement inside the exported function and
+import it with `import { Counter } from "../_includes/components/Counter.tsx"`.
+No `<Client>` marker is required. Pass JSON data across a client boundary.
+Use one synchronous client function per demo. Compose plain components
+inside it and initialize local state deterministically on both passes.
+
+| Component | Usage |
+| --- | --- |
+| Button | `<Button onClick={step}>step</Button>` calls a local handler |
+| ButtonLink | `<ButtonLink href="/projects/bjit/">project</ButtonLink>` is a normal link |
+| CommandButton | `<CommandButton command="posts" href="/#writing">posts</CommandButton>` uses the shell with an optional fallback URL |
+| Panel | `<Panel title="Tape">…</Panel>` groups content in a fieldset |
+| ButtonGroup | `<ButtonGroup>…</ButtonGroup>` wraps controls to fit |
+| Output | `<Output ref={output}>0</Output>` displays a value |
+| Slider | `<Slider label="length" min={1} max={8} value={4} onInput={resize} />` |
+| Checkbox | `<Checkbox label="show bytes" checked onChange={toggle} />` |
+| Select | `<Select label="mode" onChange={choose}><option>source</option><option>folded</option></Select>` |
+| TextInput | `<TextInput label="moves" value=">>>>" onInput={edit} />` |
+
+The fields use native input and change events. Read `event.currentTarget.value`,
+`.valueAsNumber` or `.checked`. Use `disabled` to keep a particular control
+disabled after mounting. Use `#hooks` for custom DOM work. Links and shell
+commands stay inert in Writer, including after **Run**. Plain links and
+command buttons in a post need no client directive.
 
 ### Browser hooks
 

@@ -47,7 +47,7 @@ export function tools(project: Project, notify: (text: string) => void) {
       const from = path.from + Math.max(path.text.indexOf('"'), path.text.indexOf("'")) + 1;
       const options = buffers.filter(b => isCode(b.file.name) && b !== current)
         .map(b => ({ label: relativePath(active, b.file.name), type: "module" }));
-      options.push({ label: "#hooks", type: "module" });
+      options.push({ label: "#hooks", type: "module" }, { label: "#ui", type: "module" });
       return { from, options };
     }
     const tag = ctx.matchBefore(/<\/?[\w$]*$/);

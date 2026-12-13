@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { clientSource } from "./client-source.ts";
 import { isCode, resolvePath } from "../paths.ts";
 import { mdxError, parseMdx } from "./mdx.ts";
 import type { Problem, Request, Result, Source } from "./model.ts";
@@ -6,13 +7,13 @@ import type { Problem, Request, Result, Source } from "./model.ts";
 const options: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
-  paths: { "#hooks": ["/hooks.ts"] },
+  paths: { "#hooks": ["/hooks.ts"], "#ui": ["/ui/index.ts"] },
   jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "@lumeland/ssx",
   allowImportingTsExtensions: true, noEmit: true, strict: true, skipLibCheck: true,
   types: [], allowNonTsExtensions: true,
 };
 function transpile(source: string, fileName: string) {
-  return ts.transpileModule(source, {
+  return ts.transpileModule(clientSource(source, fileName), {
     fileName, compilerOptions: {
       target: options.target, jsx: options.jsx, jsxImportSource: options.jsxImportSource,
       module: ts.ModuleKind.CommonJS, esModuleInterop: true,
@@ -25,11 +26,12 @@ function usage(active: string, files: Source[]) {
   const paths = new Set([active]);
   for (const file of files) {
     if (!/\.mdx$/i.test(file.name)) continue;
-    for (const [, tag, spec] of file.text.matchAll(/^import\s+(\w+)\s+from\s+["']([^"']+)["']/gm)) {
+    for (const [, names, spec] of file.text.matchAll(/^import\s+([\w\s{},]+)\s+from\s+["']([^"']+)["']/gm)) {
+      const tags = names.replace(/[{}]/g, "").split(",").map(name => name.trim().split(/\s+as\s+/).at(-1));
       if (resolvePath(file.name, spec, paths) !== active) continue;
       try {
         const page = parseMdx(file.text);
-        const region = page.regions.find(r => file.text.slice(r.from, r.to).includes("<" + tag));
+        const region = page.regions.find(r => tags.some(tag => file.text.slice(r.from, r.to).includes("<" + tag)));
         if (region) return { entry: file.name, code: transpile(page.compile(region), "content.tsx") };
       } catch { /* An unfinished post need not interrupt standalone TSX editing. */ }
     }
@@ -115,9 +117,9 @@ export function compiler(libs: Record<string, string>) {
           problems.push({ ...region, message: (error as Error).message });
         }
       }
-    } else if (/\bexport\s+default\b/.test(source)) {
-      const preview = usage(active, input) ?? { code: transpile(source, active) };
-      result.blocks.push({ from: source.length, to: source.length, ...preview });
+    } else {
+      const preview = usage(active, input) ?? (/\bexport\s+default\b/.test(source) ? { code: transpile(source, active) } : undefined);
+      if (preview) result.blocks.push({ from: source.length, to: source.length, ...preview });
     }
     if (result.blocks.length) {
       const paths = new Set(input.filter(f => isCode(f.name)).map(f => f.name));
@@ -134,7 +136,7 @@ export function compiler(libs: Record<string, string>) {
       // export stays uncalled in the browser, leaving the preview DOM intact.
       for (const block of result.blocks) {
         const entry = block.entry ?? active;
-        if (/\.mdx$/i.test(entry) && block.code.includes("#hooks")) {
+        if (/\.mdx$/i.test(entry) && (block.code.includes("#hooks") || block.code.includes("#ui"))) {
           addModule(entry, block.code);
           break;
         }

@@ -31,6 +31,7 @@ import browserBundles from "./_plugins/browser-bundles.ts";
 import browserTypescript from "./_plugins/browser-typescript.ts";
 import clients, { mdxHooks } from "./_plugins/clients.ts";
 import { inlineHooks } from "./shell/writer/compiler/inline-hooks.ts";
+import ui from "./_plugins/ui.ts";
 import writer from "./_plugins/writer.ts";
 
 const site = lume({ location: new URL("https://mateocabanal.ca/") });
@@ -61,8 +62,9 @@ site.data("metas", { site: "Mateo", lang: "en", title: "=title", description: "=
 
 // Prism runs exclusively at build time. Register grammars for technical posts.
 const loadLanguages = createRequire(import.meta.resolve("@lumeland/plugin-prism"))("prismjs/components/");
-loadLanguages(["rust", "c", "cpp", "typescript", "tsx", "jsx", "bash", "python", "json", "yaml", "toml", "sql", "diff", "docker", "go", "markdown"]);
+loadLanguages(["armasm", "rust", "c", "cpp", "typescript", "tsx", "jsx", "bash", "python", "json", "yaml", "toml", "sql", "diff", "docker", "go", "markdown"]);
 
+site.use(ui);
 site.use(jsx());
 site.use(mdx({ remarkPlugins: [inlineHooks, mdxHooks] }));
 site.use(markdownFootnotes());
@@ -115,7 +117,8 @@ site.use(pagefind({ componentUI: false }));
 site.use(searchAssets());
 
 if (process.env.LUME_LIVE_RELOAD !== "true") site.use(inlineSmallStyles());
-site.use(validateHtml());
+// The DOM serializer writes boolean attributes as disabled="" before minification.
+site.use(validateHtml({ rules: { "attribute-boolean-style": ["error", { style: "empty" }] } }));
 site.use(minifyHtml({ options: { minify_css: true } }));
 
 export default site;

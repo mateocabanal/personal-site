@@ -1,6 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import type { Result } from "./compiler/model.ts";
 
+declare const __writerUiCSS: string;
 declare const __writerRenderer: string;
 type Rendered = { html?: string; error?: string; client?: string };
 
@@ -67,6 +68,11 @@ const display = `
     const template = document.createElement("template");
     template.innerHTML = data.html;
     template.content.querySelectorAll("base,meta,link,iframe,object,embed").forEach(n => n.remove());
+    for (const el of template.content.querySelectorAll("[data-shell-command]")) {
+      el.removeAttribute("href");
+      el.setAttribute("aria-disabled", "true");
+      el.disabled = true;
+    }
     document.body.append(template.content);
     if (data.run) {
       for (const old of document.body.querySelectorAll("script:not([src])")) {
@@ -83,7 +89,7 @@ const display = `
     }
     document.addEventListener("click", e => {
       if (e.target.closest("a")) e.preventDefault();
-      if (e.target.closest("summary,button")) port.postMessage("focus");
+      if (!e.target.closest(".ui-action") && e.target.closest("summary,button")) port.postMessage("focus");
       if (!data.run && !e.target.closest("input,button,summary,select,textarea")) port.postMessage("edit");
     });
     document.addEventListener("keydown", e => {
@@ -93,15 +99,21 @@ const display = `
   }, {once:true});
 `;
 
-let font: Promise<string> | undefined;
+const fonts = new Map<string, Promise<string>>();
 function previewFont() {
-  return font ??= fetch("/fonts/verite.woff2").then(r => r.blob()).then(blob =>
+  const name = document.documentElement.dataset.font;
+  const file = name === "ati-vga" || name === "ibm-vga9" ? name : "verite";
+  const cached = fonts.get(file);
+  if (cached) return cached;
+  const pending = fetch("/fonts/" + file + ".woff2").then(r => r.blob()).then(blob =>
     new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     })).catch(() => "");
+  fonts.set(file, pending);
+  return pending;
 }
 
 export function componentFrame(host: HTMLElement, html: string, view: EditorView, edit: () => void, client?: string) {
@@ -125,12 +137,21 @@ export function componentFrame(host: HTMLElement, html: string, view: EditorView
       iframe.onload = null;
       const font = await previewFont();
       if (!iframe.isConnected) return;
+      const theme = getComputedStyle(document.querySelector(".site-shell") ?? document.documentElement);
+      const tokens = ["screen", "phosphor", "bright", "muted", "border", "content-leading", "content-size"]
+        .map(name => "--" + name + ":" + theme.getPropertyValue("--" + name)).join(";");
       const css = `@font-face{font-family:writer;src:url("${font}")}
         html{color-scheme:dark;background:#070f08}
         body{margin:0;display:flow-root;color:#a4ee91;font:16px/26px writer,monospace;overflow-wrap:anywhere}
         body>:first-child{margin-top:0}body>:last-child{margin-bottom:0}
         code,pre,button,input,select{font:inherit;color:#dfc17a}strong,b,h1,h2,h3{color:#d1ffc1}
-        button,input,select{background:#070d07;border:1px solid #446e40}a{color:inherit}img,svg{max-width:100%}`;
+        button,input,select{background:#070d07;border:1px solid #446e40}a{color:inherit}img,svg{max-width:100%}
+        :root{${tokens}}
+        body:has([data-ui-root],.ui-action,.ui-panel,.ui-field,.ui-output,.ui-group){
+          font-size:var(--content-size);line-height:var(--content-leading);
+          background:var(--screen);color:var(--phosphor);text-shadow:${theme.textShadow}
+        }
+        ${__writerUiCSS}`;
       iframe.contentWindow!.postMessage({ html, css, run, client: run ? client : undefined }, "*", [port2]);
     };
     host.querySelector("iframe")?.remove();

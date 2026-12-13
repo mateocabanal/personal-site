@@ -5,6 +5,7 @@ import { rustLanguage } from "@codemirror/lang-rust";
 import { cppLanguage } from "@codemirror/lang-cpp";
 import { pythonLanguage } from "@codemirror/lang-python";
 import { StreamLanguage, syntaxHighlighting, type Language } from "@codemirror/language";
+import { gasArm } from "@codemirror/legacy-modes/mode/gas";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { go } from "@codemirror/legacy-modes/mode/go";
 import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
@@ -18,6 +19,7 @@ const docker = StreamLanguage.define(dockerFile);
 const languages = new Map<string, Language>([
   ["js", javascriptLanguage], ["javascript", javascriptLanguage], ["jsx", jsxLanguage],
   ["ts", typescriptLanguage], ["typescript", typescriptLanguage], ["tsx", tsxLanguage],
+  ["armasm", StreamLanguage.define(gasArm)],
   ["rust", rustLanguage], ["rs", rustLanguage], ["c", cppLanguage], ["cpp", cppLanguage],
   ["c++", cppLanguage], ["python", pythonLanguage], ["py", pythonLanguage],
   ["yaml", yamlLanguage], ["yml", yamlLanguage], ["json", javascriptLanguage],

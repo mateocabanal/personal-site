@@ -1,0 +1,19 @@
+.ui-action {
+  display: inline-block;
+  font: inherit;
+  text-shadow: inherit;
+  color: var(--bright);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ui-action:hover, .ui-action:hover * {
+  background: var(--phosphor);
+  color: var(--screen);
+  text-shadow: none;
+}
+.ui-action:focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+.ui-action:disabled { opacity: .5; cursor: default; }

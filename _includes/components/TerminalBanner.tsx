@@ -1,12 +1,14 @@
+import { ButtonLink, CommandButton } from "#ui";
+
 export default function TerminalBanner() {
   return (
     <nav class="terminal-banner" data-shell-file="/banner.txt" aria-label="Website navigation">
-      <a href="/">[ home ]</a>
-      <a href="/#writing" data-shell-command="posts">[ posts ]</a>
-      <a href="/#projects" data-shell-command="ls /projects">[ projects ]</a>
-      <a href="https://github.com/mateocabanal">[ github ]</a>
-      <button type="button" data-shell-command="bg">[ backgrounds ]</button>
-      <button type="button" data-shell-command="help">[ help ]</button>
+      <ButtonLink href="/">home</ButtonLink>
+      <CommandButton href="/#writing" command="posts">posts</CommandButton>
+      <CommandButton href="/#projects" command="ls /projects">projects</CommandButton>
+      <ButtonLink href="https://github.com/mateocabanal">github</ButtonLink>
+      <CommandButton command="bg">backgrounds</CommandButton>
+      <CommandButton command="help">help</CommandButton>
     </nav>
   );
 }

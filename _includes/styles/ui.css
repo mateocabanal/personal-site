@@ -1,0 +1,50 @@
+.ui-panel {
+  min-inline-size: 0;
+  margin: 1em 0;
+  padding: .5rem 1rem .75rem;
+  border: 1px solid var(--border);
+}
+.ui-panel legend { padding: 0 .5em; margin-left: -.5em; color: var(--bright); }
+.ui-group { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1rem; }
+.ui-output { color: var(--bright); overflow-wrap: anywhere; }
+.ui-field { display: inline-block; max-width: 100%; color: var(--muted); cursor: pointer; }
+.ui-text, .ui-choice {
+  position: relative;
+  display: inline-block;
+  color: var(--bright);
+  white-space: pre;
+  max-width: 100%;
+}
+.ui-field :is(input, select) {
+  font: inherit;
+  text-shadow: inherit;
+  color: inherit;
+  border: 0;
+  background: var(--screen);
+  margin: 0;
+  padding: 0;
+}
+.ui-text input { width: 14ch; max-width: calc(100% - 4ch); cursor: text; }
+.ui-choice :is(input, select) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ui-choice > [aria-hidden] { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ui-choice:hover { color: var(--screen); background: var(--phosphor); text-shadow: none; }
+.ui-choice:focus-within, .ui-text input:focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+.ui-field:has(:disabled) { opacity: .5; }
+@media (max-width: 480px) {
+  .ui-panel { padding-inline: .5rem; }
+  .ui-group { gap: .15rem 10px; }
+}
+@media (pointer: coarse) {
+  .ui-field, .ui-choice, .ui-group .ui-action { line-height: max(44px, var(--content-leading)); }
+}
+@media (forced-colors: active) {
+  .ui-choice [aria-hidden] { display: none; }
+  .ui-choice :is(input, select) { position: static; opacity: 1; width: auto; }
+}

@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import { basename } from "node:path";
 import type Site from "@lumeland/core/site.ts";
+import { actionCSS, formCSS } from "./ui.ts";
 import { buildWorkers } from "./writer-compiler.ts";
 
 // Resolve the editor's npm imports for both dev and production. Hand the
@@ -20,7 +21,8 @@ export default function writer() {
       splitting: true,
       chunkNames: "writer-[name]-[hash]",
       loader: { ".css": "text" },
-      define: { __writerCompiler: JSON.stringify(worker.url), __writerRenderer: JSON.stringify(renderer) },
+      define: { __writerCompiler: JSON.stringify(worker.url), __writerRenderer: JSON.stringify(renderer),
+        __writerUiCSS: JSON.stringify(actionCSS + formCSS) },
       metafile: true,
       outdir: "shell/commands",
       write: false,
@@ -29,7 +31,9 @@ export default function writer() {
       .filter(path => /^(shell\/(writer|effects)|backgrounds)\//.test(path)).map(path => "/" + path)
       .concat("/shell/writer/compiler/worker.ts", "/shell/writer/compiler/render.ts",
         "/shell/writer/compiler/service.ts", "/shell/writer/compiler/mdx.ts",
-        "/shell/writer/compiler/modules.ts", "/shell/writer/compiler/inline-hooks.ts", "/hooks.ts");
+        "/shell/writer/compiler/modules.ts", "/shell/writer/compiler/inline-hooks.ts", "/hooks.ts",
+        "/shell/writer/compiler/client-source.ts", "/_includes/styles/actions.css", "/_includes/styles/ui.css",
+        ...["index.ts", "client.ts", "controls.tsx", "fields.tsx", "bindings.ts"].map(name => "/_includes/ui/" + name));
     for (const file of outputFiles) {
       const name = basename(file.path);
       const page = name === "writer.js" ? entry : await site.getOrCreatePage("/shell/commands/" + name);

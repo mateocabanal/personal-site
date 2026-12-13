@@ -32,6 +32,11 @@ self.onmessage = async ({ data }: MessageEvent<Result & { active: string }>) => 
       const html = await renderComponent(await component({}));
       const entries = new Set<string>();
       if (/\.mdx$/i.test(entry) && paths.has(entry) && html.includes(" data-mdx-mount=")) entries.add(entry);
+      for (const [, src] of html.matchAll(/ data-ui-root="([^":]+):/g)) {
+        const name = src === "mdx" ? entry : src;
+        if (!paths.has(name)) throw new Error("Cannot find UI entry " + name);
+        entries.add(name);
+      }
       const markup = html.replace(/<template data-client="([^"]+)"><\/template>/g, (_, path: string) => {
         if (!paths.has(path)) throw new Error("Cannot find client entry " + path);
         entries.add(path);

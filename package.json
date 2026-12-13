@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#hooks": "./hooks.ts"
+    "#hooks": "./hooks.ts",
+    "#ui": "./_includes/ui/index.ts"
   },
   "allowScripts": {
     "esbuild": false,
