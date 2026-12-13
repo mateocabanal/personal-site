@@ -1,3 +1,5 @@
+import { useEventListener } from "#hooks";
+
 interface FontSpec {
   label: string;
   size: number;
@@ -92,6 +94,6 @@ async function restore() {
   }
 }
 void restore();
-window.addEventListener("storage", e => {
+useEventListener(window, "storage", e => {
   if (e.key === storageKey || e.key === null) void restore();
 });

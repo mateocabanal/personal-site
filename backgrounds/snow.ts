@@ -137,7 +137,7 @@ export function createSnowLayer(initial: Layer): WeatherLayer {
         f.stirred = clock;
       }
     },
-    draw(ctx, layer, time, metrics) {
+    draw(ctx, layer, time, metrics, scene) {
       const front = layer.rainStyle === "flurry" ? frontAt(time) : undefined;
       this.precipitation = front?.kind ?? "snow";
       if (front && front.kind !== "snow") {
@@ -222,7 +222,8 @@ export function createSnowLayer(initial: Layer): WeatherLayer {
           f.stirred = -Infinity;
           continue;
         }
-        if (front && depth>.52 && settle(ctx,atlas[0][0],f,p,this.ledge,floor(fall),
+        const ledge = scene?.writer ? scene.writer.ledges[0] : this.ledge;
+        if (front && depth>.52 && settle(ctx,atlas[0][0],f,p,ledge,floor(fall),
           px,py,time,dpr,layer.opacity*visibility*f.light)) continue;
         const hit = exposure(p, px, py, time);
         const size = depth*f.mass;

@@ -1,7 +1,7 @@
 import { createRenderer, type RendererOptions } from "./engine.ts";
 import { BUILTINS, currentName, getPreset, WEATHER_TYPES, type Preset } from "./presets.ts";
 import { createTideLayer } from "./pixels.ts";
-import { scenes } from "./scene.ts";
+import { scenes, type WriterMotion } from "./scene.ts";
 
 const selectionKey = "mateo.background.v1";
 const customKey = "mateo.animations.v1";
@@ -11,6 +11,12 @@ function mount(host: HTMLElement) {
   let active: { name: string; pane: HTMLDivElement; renderer: ReturnType<typeof createRenderer> } | undefined;
   let finishFade: (() => void) | undefined;
   let revision = 0;
+  let writer: WriterMotion | undefined;
+  host.addEventListener("mateo:writer", event => {
+    writer = (event as CustomEvent<WriterMotion | null>).detail ?? undefined;
+    const scene = scenes.get(host);
+    if (scene) scene.writer = writer;
+  });
 
   function show(name: string, scene: Preset, options: RendererOptions) {
     finishFade?.();
@@ -27,7 +33,10 @@ function mount(host: HTMLElement) {
     });
     active = { name, pane, renderer };
     // Prompt effects always use the incoming scene, even during the blend.
-    scenes.set(host, scenes.get(pane)!);
+    if (previous) scenes.get(previous.pane)!.writer = undefined;
+    const current = scenes.get(pane)!;
+    current.writer = writer;
+    scenes.set(host, current);
     if (previous) {
       const release = () => {
         if (finishFade !== release) return;

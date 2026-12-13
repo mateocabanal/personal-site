@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import type { Result } from "./compiler/model.ts";
 
 declare const __writerRenderer: string;
-type Rendered = { html?: string; error?: string };
+type Rendered = { html?: string; error?: string; client?: string };
 
 // The opaque frame owns the disposable worker. Only compiled project code and
 // SSX cross this channel. No parent DOM, origin storage or external imports.
@@ -45,7 +45,8 @@ export function render(active: string, result: Result, signal: AbortSignal): Pro
     signal.addEventListener("abort", stop, { once: true });
     port1.onmessage = ({ data }) => {
       if (!Array.isArray(data) || data.length !== result.blocks.length || data.some(item =>
-        typeof item?.html !== "string" && typeof item?.error !== "string")) finish("Component render failed.");
+        (typeof item?.html !== "string" && typeof item?.error !== "string") ||
+        (item.client !== undefined && typeof item.client !== "string"))) finish("Component render failed.");
       else finish(undefined, data);
     };
     iframe.onload = () => {
@@ -74,6 +75,11 @@ const display = `
         script.textContent = old.textContent;
         old.replaceWith(script);
       }
+      if (data.client) {
+        const script = document.createElement("script");
+        script.textContent = data.client;
+        document.body.append(script);
+      }
     }
     document.addEventListener("click", e => {
       if (e.target.closest("a")) e.preventDefault();
@@ -98,7 +104,7 @@ function previewFont() {
     })).catch(() => "");
 }
 
-export function componentFrame(host: HTMLElement, html: string, view: EditorView, edit: () => void) {
+export function componentFrame(host: HTMLElement, html: string, view: EditorView, edit: () => void, client?: string) {
   let channel: MessageChannel;
   function mount(run: boolean) {
     channel?.port1.close();
@@ -125,16 +131,16 @@ export function componentFrame(host: HTMLElement, html: string, view: EditorView
         body>:first-child{margin-top:0}body>:last-child{margin-bottom:0}
         code,pre,button,input,select{font:inherit;color:#dfc17a}strong,b,h1,h2,h3{color:#d1ffc1}
         button,input,select{background:#070d07;border:1px solid #446e40}a{color:inherit}img,svg{max-width:100%}`;
-      iframe.contentWindow!.postMessage({ html, css, run }, "*", [port2]);
+      iframe.contentWindow!.postMessage({ html, css, run, client: run ? client : undefined }, "*", [port2]);
     };
     host.querySelector("iframe")?.remove();
     host.prepend(iframe);
   }
   mount(false);
-  if (/<script\b|\son\w+\s*=/i.test(html)) {
+  if (client || /<script\b|\son\w+\s*=/i.test(html)) {
     const run = document.createElement("button");
     run.textContent = "[ run ]";
-    run.title = "Enable this component’s inline scripts in its isolated frame";
+    run.title = "Run this component’s client code in its isolated frame";
     run.onclick = () => { mount(true); run.remove(); };
     host.append(run);
   }

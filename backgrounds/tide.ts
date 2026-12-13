@@ -2,7 +2,7 @@ import type { Scene } from "./scene.ts";
 
 // Each live renderer owns its own water. Coordinates here are CSS pixels,
 // including when the backing canvas is scaled or running on WebGPU.
-type Row = { fade: number; z: number; samples: { y: number }[] };
+type Row = { fade: number; z: number; samples: { y: number; shine?: number; screenX?: number }[] };
 type Ripple = {
   x: number; z: number; start: number; reverse: boolean; strength: number;
   slope: number; radius: number; lift: number;
@@ -19,6 +19,7 @@ function advance(p: Ripple, time: number) {
 }
 
 export class TideSurface {
+  phase = 0;
   private rows: Row[] = [];
   private width = 0;
   private height = 0;
@@ -44,6 +45,18 @@ export class TideSurface {
     const left = Math.floor(column);
     const a = samples[left].y, b = samples[Math.ceil(column)].y;
     return a + (column-left)*(b-a);
+  }
+
+  // Pick the brightest reflected star in a few depth bands, after wave
+  // displacement. Writer samples this at a lower rate than the water.
+  reflections(light: (x: number, y: number, span: number) => void) {
+    for (let i = 0; i < this.rows.length; i += Math.ceil(this.rows.length/5)) {
+      let best: Row["samples"][number] | undefined;
+      for (const point of this.rows[i].samples) {
+        if ((point.shine ?? 0) > (best?.shine ?? .055)) best = point;
+      }
+      if (best?.screenX !== undefined) light(best.screenX, best.y, 3);
+    }
   }
 
   // Drips need a crest below the source. Keep the fall visible even

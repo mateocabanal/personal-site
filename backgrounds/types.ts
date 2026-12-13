@@ -1,6 +1,6 @@
 import type { Layer } from "./presets.ts";
 import type { TideSurface } from "./tide.ts";
-import type { Disk, Scene, Track } from "./scene.ts";
+import type { Disk, Ledge, Scene, Track } from "./scene.ts";
 import type { Precipitation } from "./fronts.ts";
 export type Point = [number, number];
 export type ProjectPoint = (x: number, y: number) => Point;
@@ -14,7 +14,7 @@ export interface SpriteSurface {
 export interface WeatherLayer {
   precipitation?: Precipitation;
   tide?: TideSurface;
-  ledge?: { left: number; right: number; y: number };
+  ledge?: Ledge;
   drip?(ctx: SpriteSurface, time: number, metrics: Metrics): void;
   stir?(x: number, y: number, sweep?: boolean): void;
   tracks?: Track[];

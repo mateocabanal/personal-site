@@ -29,6 +29,8 @@ import siteShell from "./_plugins/site-shell.ts";
 import shellCommands from "./_plugins/shell-commands.ts";
 import browserBundles from "./_plugins/browser-bundles.ts";
 import browserTypescript from "./_plugins/browser-typescript.ts";
+import clients, { mdxHooks } from "./_plugins/clients.ts";
+import { inlineHooks } from "./shell/writer/compiler/inline-hooks.ts";
 import writer from "./_plugins/writer.ts";
 
 const site = lume({ location: new URL("https://mateocabanal.ca/") });
@@ -38,6 +40,7 @@ site.add("/transitions.css");
 site.add("/favicon.svg");
 site.add("/fonts");
 site.add("/startup.ts", "/startup.js");
+site.add("/hooks.ts", "/hooks.js");
 site.add("/font-preference.ts", "/font-preference.js");
 // Only browser modules belong in the asset graph.
 for (const name of ["main", "frames", "particles", "scene", "engine", "vectors", "patterns", "weather", "fronts", "rain", "rain-glyphs", "snow", "galaxy", "galaxy-layout", "galaxy-space", "galaxy-arm", "pixels", "tide", "webgpu", "presets", "library"]) {
@@ -61,7 +64,7 @@ const loadLanguages = createRequire(import.meta.resolve("@lumeland/plugin-prism"
 loadLanguages(["rust", "c", "cpp", "typescript", "tsx", "jsx", "bash", "python", "json", "yaml", "toml", "sql", "diff", "docker", "go", "markdown"]);
 
 site.use(jsx());
-site.use(mdx());
+site.use(mdx({ remarkPlugins: [inlineHooks, mdxHooks] }));
 site.use(markdownFootnotes());
 site.use(katex({ cssFile: false }));
 site.use(prism());
@@ -92,6 +95,7 @@ site.use(writerBundles.editor);
 if (process.env.LUME_LIVE_RELOAD !== "true") site.use(browserBundles());
 site.use(terser());
 site.use(writerBundles.compiler);
+site.use(clients());
 
 // Vendor CSS is deliberately generated after PurgeCSS: search DOM is dynamic,
 // and Prism/KaTeX are loaded only on the pages that actually need them.

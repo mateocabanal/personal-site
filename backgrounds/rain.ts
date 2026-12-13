@@ -148,7 +148,7 @@ export function createRainLayer(initial: Layer): WeatherLayer {
   let clock = 0;
   return {
     tracks,
-    draw(ctx, l, time, {width,height,dpr}) {
+    draw(ctx, l, time, {width,height,dpr}, scene) {
       const front = frontAt(time);
       this.precipitation = front.kind;
       if (time < clock || front.kind === "snow") falls.length = tracks.length = 0;
@@ -157,7 +157,8 @@ export function createRainLayer(initial: Layer): WeatherLayer {
       const w = width/dpr, h = height/dpr;
       const density = min(1,max(.36,.85*w/h));
       const size = l.glyphSize*min(h/920,1.1)*(.8+.2*density);
-      const span = w+40, ledge = l.depth > .8 ? this.ledge : undefined;
+      const span = w+40;
+      const ledges = l.depth <= .8 ? [] : scene?.writer?.ledges ?? (this.ledge ? [this.ledge] : []);
       const fade = ease((front.end-time)/.46);
       tracks.length = falls.length = Math.ceil(drops.length*density);
       for (let i=0; i<tracks.length; i++) {
@@ -180,11 +181,14 @@ export function createRainLayer(initial: Layer): WeatherLayer {
         const y = fract(trip)*cycle*speed-12;
         // Only catch a drop crossing the real border from above. A spent
         // drop cannot resume its fall when the user scrolls or clears.
-        let stop = ground;
-        if (ledge && chance < .22 && ledge.y>6 && ledge.y<ground &&
-          (fresh || p.y < ledge.y || fall.caught === ledge.y)) {
+        let stop = ground, target;
+        if (chance < (scene?.writer ? .42 : .22)) for (const ledge of ledges) {
+          if (ledge.y <= 6 || ledge.y >= stop || (!fresh && p.y >= ledge.y && fall.caught !== ledge.y)) continue;
           const hitX = across(lane,slope,ledge.y,span);
-          if (hitX > ledge.left+3 && hitX < ledge.right-3) stop = ledge.y;
+          if (hitX > ledge.left+3 && hitX < ledge.right-3) {
+            stop = ledge.y;
+            target = ledge;
+          }
         }
         if (fall.caught !== undefined && stop !== fall.caught) continue;
         const light = exposure(p, across(lane,slope,y,span), y, time);
@@ -195,7 +199,10 @@ export function createRainLayer(initial: Layer): WeatherLayer {
         if (age >= 0) {
           p.sprite = p.cellX = undefined;
           const caught = stop !== ground;
-          if (caught) fall.caught = stop;
+          if (target && fall.caught === undefined) {
+            fall.caught = stop;
+            if (front.kind === "rain" && age < .1) scene?.writer?.catchDrop(target, across(lane,slope,stop,span));
+          }
           if (age >= .68) continue;
           if (front.kind === "rain") {
             if (caught || chance < .045+.12*z+.057*power || light) {

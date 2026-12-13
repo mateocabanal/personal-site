@@ -80,9 +80,10 @@ export function createTideLayer(initial: Layer): WeatherLayer {
       const level = layer.y/1000 + .0065*Math.sin(t*.093) + .0025*Math.sin(t*.197);
       const wind = .5+.5*Math.sin(t*.158+.62*Math.sin(t*.281));
       const travel = t*.38-.46*Math.cos(t*.13+1.3);
+      tide.phase = 2*travel;
       for (const { dot, samples, z, fade } of grid) {
         const baseline = height * (level + z * .42);
-        const amplitude = (15 + z * 28) * Math.min(dpr, height / 500) * layer.amplitude;
+        const amplitude = (15 + z * 28) * Math.min(dpr, height / 500) * layer.amplitude * (scene?.writer?.swell ?? 1);
         for (const p of samples) {
           const phase = p.main - travel;
           const set = .82+.24*wind+.22*Math.cos(p.group-.154*t);
@@ -105,7 +106,7 @@ export function createTideLayer(initial: Layer): WeatherLayer {
           ctx.drawImage(dot, p.x-spread/2, p.y*dpr-dot.height/2, dot.width+spread, dot.height);
         }
       }
-      this.drip?.(ctx, time, metrics);
+      if (!scene?.writer) this.drip?.(ctx, time, metrics);
       ctx.globalAlpha = 1;
     },
   };

@@ -17,6 +17,12 @@ body:has(.writer[open]) .site-shell { visibility: hidden; }
   scrollbar-width: thin;
 }
 .writer[open] { display: flex; flex-direction: column; }
+.writer-effects { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
+.writer :is(.buffer, .status) { position: relative; }
+.writer .cm-editor :is(.cm-fat-cursor, .cm-cursor) {
+  box-shadow: 0 0 var(--writer-breath, 0px) rgb(161 255 151 / .78);
+}
+::highlight(writer-glint) { color: #d4ffde; text-shadow: 0 0 6px rgb(151 255 192 / .6); }
 .writer :is(button, input) { font: inherit; color: inherit; text-shadow: inherit; }
 .writer button {
   white-space: nowrap; cursor: pointer; border: 0; padding: 0 6px; background: none;

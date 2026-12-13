@@ -50,7 +50,7 @@ export const help = `
     <dt>:e path</dt><dd>Open or create a file, e.g. blog/cache.mdx</dd>
     <dt>:buffers</dt><dd>Choose a buffer · :bn / :bp cycle · :b 2 jumps to buffer 2</dd>
     <dt>:bd / :bd!</dt><dd>Close this buffer / discard it</dd>
-    <dt>:example</dt><dd>Try an MDX post with TSX and TypeScript imports</dd>
+    <dt>:example</dt><dd>Try an interactive MDX post with TSX and #hooks</dd>
     <dt>Ctrl+Space</dt><dd>Complete code or a relative import in Insert mode</dd>
     <dt>:export</dt><dd>Download all buffers as writer.zip</dd>
     <dt>:w [name.md]</dt><dd>Download · Ctrl or Cmd + S also saves</dd>
@@ -62,4 +62,4 @@ export const help = `
     <dt>F1</dt><dd>Open the writer menu</dd>
   </dl>
   <p>Files stay in memory. Save downloads a copy. It never overwrites the original or publishes a post.</p>
-  <p>Use JSX inside .mdx and put typed code in .ts and .tsx buffers. Components render inline in isolation. Run enables inline scripts for that output. Only run code you trust.</p>`;
+  <p>Import useMount from "#hooks" inside an MDX file and call it in an exported component that returns one HTML element. For separate TSX modules, see :example. Run enables client code and inline scripts for that output. Only run code you trust.</p>`;

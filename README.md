@@ -94,6 +94,19 @@ code block and shows its language. You can edit the highlighted code directly.
 Move onto either fence to edit it. Tables, equations and blog headers render
 when you move out of them. Click a rendered block to edit its source.
 
+With Tide, typing quickens the waves. Pause for a few seconds and the stars
+brighten as the cursor glows with the swell. An occasional period or idle
+cursor drops a bead into the water. Starlight and reflections briefly light
+the text they cross. Rain collects on headings and horizontal rules.
+
+Markdown headings form a constellation that follows your place as you scroll.
+Insert mode dims the background behind the paragraph. Visual mode draws
+particles toward the selection. The scene slows while you enter a command.
+Try Backspace, `u` and `:w` to see a letter dissolve, a ripple reverse and
+a soft pulse on save. These effects leave the buffer and downloads untouched.
+Run `bg still` before opening Writer to turn them off. Writer also respects
+reduced motion, increased contrast and forced colors.
+
 Run `colorscheme` at the website prompt or `:colorscheme` inside Writer to
 compare syntax colors. Aurora is the default, Ember favors warm tones, Tide
 uses blues and teals, and Arcade has vivid pink and lime accents. Choose a
@@ -131,7 +144,8 @@ a copy to your device. It never updates Git or publishes a post.
 #### Writing MDX
 
 Start with `writer`, then run `:example` or choose **Menu → MDX example**.
-Change `bytes={128}` to `bytes={256}` and watch the result update. Use `:bn`
+Select **Run** to enable the **+64 bytes** button. Change `bytes={128}`
+to `bytes={256}` and watch the static result update. Use `:bn`
 to edit the TSX component and again to edit its TypeScript helper. Press
 Ctrl+Space in Insert mode for completions and Tab to accept one.
 
@@ -163,19 +177,102 @@ The current paragraph shows both source and output. Move off the paragraph
 to read it, or return with the cursor to edit it. A default TSX component uses
 props from the first matching MDX import when available, otherwise it renders
 with empty props. Inline messages report syntax, type and rendering errors.
-The preview resolves relative TypeScript imports within the open project.
+The preview resolves `#hooks` and relative TypeScript imports within the open project.
 The full Lume build supplies site data, plugins and any external packages.
 
 The compiler loads in a worker when you open MDX, TypeScript or TSX.
 Component code runs in a separate worker inside a sandboxed frame. Output
 is isolated from the page. Native controls work immediately. Select **Run**
-only for trusted inline scripts or event handlers. Press Escape to return
+only for trusted client modules, inline scripts or event handlers. Press Escape to return
 to the editor. Plain Markdown keeps HTML disabled, shows remote images as
 labels and loads KaTeX on demand for equations.
 
 Use `:export` to preserve imports. Review the source before extracting the
 ZIP into your local site, then run `bun run serve` to check the draft.
 Remove `draft: true` when ready to publish.
+
+### Browser hooks
+
+Import from `#hooks` in site code or Writer. An existing browser module such as
+`startup.ts` can call `useMount(() => { ... })` directly. It runs once when
+the DOM is ready, or immediately if the page has already loaded.
+
+In an MDX buffer such as `untitled.mdx`, you can call `useMount` directly
+inside an exported component. Select **Run** under the preview and open
+the browser console to see the messages.
+
+```mdx
+import { useMount, useInterval } from "#hooks"
+
+export function Test() {
+  useMount(() => {
+    console.log("Mounted!")
+    useInterval(() => console.log("Tick"), 1000)
+    return () => console.log("Unmounted!")
+  })
+  return <p>Mateo</p>
+}
+
+<Test />
+```
+
+Use a named import and call `useMount` as a statement at the top level of
+the component body. Return one HTML element and pass JSON-compatible props.
+The component runs once for static markup and again in the browser to set
+up its hooks. Keep side effects in the mount callback. Each rendered element
+gets its own cleanup. This inline form needs no `<Client>` tag.
+
+For a separate TSX component, save this as `_includes/components/Counter.tsx`.
+
+```tsx
+import { Client, useEventListener, useMount } from "#hooks";
+
+useMount("[data-counter]", button => {
+  let count = Number(button.dataset.counter);
+  useEventListener(button, "click", () => {
+    button.textContent = String(++count);
+  });
+});
+
+export default function Counter({ start = 0 }: { start?: number }) {
+  return (
+    <>
+      <button type="button" data-counter={start}>{start}</button>
+      <Client src="_includes/components/Counter.tsx" />
+    </>
+  );
+}
+```
+
+Import `Counter` in a page and render `<Counter start={3} />`. Lume runs the
+component function to produce HTML. `<Client>` tells Lume to bundle that file
+for the browser on pages that use it. Put `useMount` **at module scope** so it
+runs when the browser imports the file. It does nothing during static rendering.
+Each matching button gets its own count. Pass per-instance values through
+`data-*` attributes. Keep browser globals inside the callback.
+
+`src` is a project-root path with a `.ts` or `.tsx` extension, without a leading
+slash. If a component imports build-only code, put its hooks in a separate
+`.ts` file and point `<Client>` at that file. You can also import `Client` from
+`"#hooks"` directly in MDX. Keep it and its target in the same JSX block
+because Writer gives each block its own frame. Press **Run** to test the
+browser code there. The exported files use the site's built-in `#hooks`.
+
+| Hook | Behavior |
+| --- | --- |
+| `useMount(setup)` | Run once for this document |
+| `useMount(selectorOrElement, setup)` | Run for each matching element on insertion, clean up on removal |
+| `useUnmount(cleanup)` | Register extra cleanup during setup, or return a cleanup function from setup |
+| `useEventListener(target, type, handler, options?)` | Subscribe with typed DOM events |
+| `useInterval(fn, ms)` / `useTimeout(fn, ms)` | Schedule a timer, or pass `null` to skip it |
+| `useMediaQuery(query, fn)` | Receive the current match and subsequent changes |
+| `useWindowSize(fn)` | Receive `{ width, height }` immediately and on resize |
+
+Each hook returns a stop function. Hooks called synchronously inside setup
+are stopped automatically in reverse order when the element is removed,
+the mount is stopped, or the page is discarded. For work started later
+inside an event or after an `await`, keep the stop function yourself.
+Update the DOM directly when state changes. SSX does no client-side re-rendering.
 
 ### Adding virtual files
 

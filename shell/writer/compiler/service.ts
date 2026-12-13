@@ -6,6 +6,7 @@ import type { Problem, Request, Result, Source } from "./model.ts";
 const options: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
+  paths: { "#hooks": ["/hooks.ts"] },
   jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "@lumeland/ssx",
   allowImportingTsExtensions: true, noEmit: true, strict: true, skipLibCheck: true,
   types: [], allowNonTsExtensions: true,
@@ -57,7 +58,7 @@ export function compiler(libs: Record<string, string>) {
   });
 
   return function check({ active, files: input, pos }: Request) {
-    const result: Result = { problems: [], spans: [], blocks: [], modules: {} };
+    const result: Result = { problems: [], spans: [], blocks: [], modules: {}, dependencies: {} };
     const source = input.find(file => file.name === active)!.text;
     const mdx = /\.mdx$/i.test(active);
     const path = "/src/" + active + (mdx ? ".tsx" : "");
@@ -119,8 +120,24 @@ export function compiler(libs: Record<string, string>) {
       result.blocks.push({ from: source.length, to: source.length, ...preview });
     }
     if (result.blocks.length) {
+      const paths = new Set(input.filter(f => isCode(f.name)).map(f => f.name));
+      function addModule(name: string, code: string) {
+        result.modules[name] = code;
+        // Trace the emitted requires, after TypeScript has erased type-only imports.
+        result.dependencies[name] = ts.preProcessFile(code, true, true).importedFiles
+          .map(ref => resolvePath(name, ref.fileName, paths)).filter(path => path !== undefined);
+      }
       for (const file of input) {
-        if (isCode(file.name)) result.modules[file.name] = transpile(file.text, file.name);
+        if (paths.has(file.name)) addModule(file.name, transpile(file.text, file.name));
+      }
+      // All regions share the same module declarations. The default MDX
+      // export stays uncalled in the browser, leaving the preview DOM intact.
+      for (const block of result.blocks) {
+        const entry = block.entry ?? active;
+        if (/\.mdx$/i.test(entry) && block.code.includes("#hooks")) {
+          addModule(entry, block.code);
+          break;
+        }
       }
     }
     return { result };

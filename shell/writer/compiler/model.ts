@@ -7,6 +7,7 @@ export interface Result {
   spans: Span[];
   blocks: Block[];
   modules: Record<string, string>;
+  dependencies: Record<string, string[]>;
 }
 export interface Request {
   id: number;

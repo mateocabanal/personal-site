@@ -14,17 +14,31 @@ For a line-aligned 128-byte buffer, the answer is
 <CacheLine bytes={128} />
 
 Change the byte count above or edit the component with :bn.
+Select Run to enable the button in the preview.
 `),
     documentFile("_includes/components/CacheLine.tsx",
-      `import { lineCount } from "./cache.ts";
+      `import { Client, useMount, useEventListener } from "#hooks";
+import { lineCount } from "./cache.ts";
+
+useMount("[data-cache]", root => {
+  const button = document.createElement("button");
+  const output = root.querySelector("output")!;
+  let bytes = Number(root.dataset.cache);
+  button.textContent = "+64 bytes";
+  root.append(button);
+  useEventListener(button, "click", () => {
+    bytes += 64;
+    output.textContent = lineCount(bytes) + " cache lines";
+  });
+  return () => button.remove();
+});
 
 export default function CacheLine({ bytes = 128 }: { bytes?: number }) {
-  const count = lineCount(bytes);
   return (
-    <details>
-      <summary>{count} cache lines</summary>
-      <code>{bytes} bytes / 64 bytes per line, rounded up</code>
-    </details>
+    <div data-cache={bytes}>
+      <output>{lineCount(bytes)} cache lines</output>
+      <Client src="_includes/components/CacheLine.tsx" />
+    </div>
   );
 }
 `),

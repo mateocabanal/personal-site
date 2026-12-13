@@ -33,14 +33,22 @@ export function tools(project: Project, notify: (text: string) => void) {
   });
 
   async function complete(ctx: CompletionContext) {
+    const client = ctx.matchBefore(/<Client\s+src=["'][^"'\n]*/);
     const path = ctx.matchBefore(/(?:from\s+|import\s+)["'][^"'\n]*/);
     const word = ctx.matchBefore(/[\w$]*/)!;
     const { current, buffers } = project;
     const active = current.file.name;
+    if (client) {
+      const from = client.from + Math.max(client.text.indexOf('"'), client.text.indexOf("'")) + 1;
+      return { from, options: buffers.filter(b => isCode(b.file.name))
+        .map(b => ({ label: b.file.name, type: "module" })) };
+    }
     if (path) {
       const from = path.from + Math.max(path.text.indexOf('"'), path.text.indexOf("'")) + 1;
-      return { from, options: buffers.filter(b => isCode(b.file.name) && b !== current)
-        .map(b => ({ label: relativePath(active, b.file.name), type: "module" })) };
+      const options = buffers.filter(b => isCode(b.file.name) && b !== current)
+        .map(b => ({ label: relativePath(active, b.file.name), type: "module" }));
+      options.push({ label: "#hooks", type: "module" });
+      return { from, options };
     }
     const tag = ctx.matchBefore(/<\/?[\w$]*$/);
     if (!ctx.explicit && !tag && !word.text && !ctx.matchBefore(/\.$/)) return null;
@@ -72,7 +80,7 @@ export function tools(project: Project, notify: (text: string) => void) {
       if (signal.aborted) return;
       if (!result) return notify(error ?? "Compiler unavailable.");
       const { spans, problems } = result;
-      const blocks: { from: number; to: number; html: string }[] = [];
+      const blocks: { from: number; to: number; html: string; client?: string }[] = [];
       function show() {
         if (signal.aborted) return;
         view.dispatch(setDiagnostics(view.state, problems.map(p => ({ ...p, severity: "error" }))),
@@ -84,7 +92,7 @@ export function tools(project: Project, notify: (text: string) => void) {
         if (signal.aborted) return;
         for (const [i, part] of rendered.entries()) {
           const { from, to } = result.blocks[i];
-          if (typeof part.html === "string") blocks.push({ from, to, html: part.html });
+          if (typeof part.html === "string") blocks.push({ from, to, html: part.html, client: part.client });
           else problems.push({ from, to, message: String(part.error) });
         }
       } catch (e) {

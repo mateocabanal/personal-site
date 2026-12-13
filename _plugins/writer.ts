@@ -26,9 +26,10 @@ export default function writer() {
       write: false,
     });
     site.options.watcher.dependencies["/shell/commands/writer.ts"] = Object.keys(metafile.inputs)
-      .filter(path => path.startsWith("shell/writer/")).map(path => "/" + path)
+      .filter(path => /^(shell\/(writer|effects)|backgrounds)\//.test(path)).map(path => "/" + path)
       .concat("/shell/writer/compiler/worker.ts", "/shell/writer/compiler/render.ts",
-        "/shell/writer/compiler/service.ts", "/shell/writer/compiler/mdx.ts");
+        "/shell/writer/compiler/service.ts", "/shell/writer/compiler/mdx.ts",
+        "/shell/writer/compiler/modules.ts", "/shell/writer/compiler/inline-hooks.ts", "/hooks.ts");
     for (const file of outputFiles) {
       const name = basename(file.path);
       const page = name === "writer.js" ? entry : await site.getOrCreatePage("/shell/commands/" + name);

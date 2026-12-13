@@ -1,11 +1,11 @@
 import type { Layer } from "./presets.ts";
 import type { Point } from "./types.ts";
-import { afterglow, type Glint } from "./scene.ts";
+import { afterglow, type Glint, type WriterMotion } from "./scene.ts";
 
 const seeds: [number, number, number][] = [];
 type Particles = Pick<Layer, "x" | "y" | "rx" | "ry" | "count" | "rotation" | "speed" | "amplitude" | "twinkle" | "twinkleRate">;
 
-export function particlePath(layer: Particles, seconds: number, stars?: Point[], glints?: Glint[]) {
+export function particlePath(layer: Particles, seconds: number, stars?: Point[], glints?: Glint[], writer?: WriterMotion) {
   const time = seconds * layer.speed;
   const r = layer.rotation * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
   let path = "";
@@ -20,7 +20,14 @@ export function particlePath(layer: Particles, seconds: number, stars?: Point[],
     const radius = layer.amplitude * (18 + 34*depth);
     const x = u * layer.rx + Math.sin(orbit + i) * radius;
     const y = v * layer.ry + Math.cos(orbit * (.91 + .27*u) + i) * radius;
-    const px = layer.x + x*c - y*s, py = layer.y + x*s + y*c;
+    let px = layer.x + x*c - y*s, py = layer.y + x*s + y*c;
+    if (writer?.focus) {
+      const {x, y, strength} = writer.focus;
+      const dx = x-px, dy = y-py;
+      const pull = strength*.38*Math.max(0, 1-(dx*dx+dy*dy)/115600)**2;
+      px += dx*pull;
+      py += dy*pull;
+    }
     if (stars) {
       const point = stars[i] ??= [0, 0];
       point[0] = px;
@@ -30,6 +37,7 @@ export function particlePath(layer: Particles, seconds: number, stars?: Point[],
     // same SVG path for the static first frame, bloom and live star targets.
     const phase = time*layer.twinkleRate*(.73+.55*depth) + i*2.4;
     let light = layer.twinkle*depth*(.5+.5*Math.cos(phase))**12;
+    if (writer) light += writer.starlight*depth*(.065+.35*light);
     if (glints) {
       const glint = glints[i] ??= {light:0, lit:-Infinity, time:seconds};
       if (seconds < glint.time) glint.lit = -Infinity;

@@ -29,7 +29,12 @@ export function createRenderer(host: HTMLElement, initial: Preset, {createWeathe
   let layers: { current: Layer; keys: (keyof Layer["keys"])[] }[];
   const frames=animationFrames(
     ()=>playing&&preset.speed>0&&preset.layers.some(l=>l.enabled),
-    (elapsed,dt)=>{time+=elapsed;draw(dt)}
+    (elapsed,dt)=>{
+      const pace = scene.writer?.pace ?? 1;
+      time += elapsed*pace;
+      draw(dt*pace);
+      scene.writer?.frame(scene,elapsed,time*preset.speed);
+    }
   );
   let metrics={width:0,height:0,dpr:1};
   const styleSurface=(node: HTMLElement|SVGElement)=>{node.style.cssText="position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;pointer-events:none"};
@@ -110,7 +115,7 @@ export function createRenderer(host: HTMLElement, initial: Preset, {createWeathe
         item.detailPath?.setAttribute("d",detail);
       }else{
         // The three glow passes can all reference one live star path.
-        item.core.setAttribute("d",particlePath(l,time*preset.speed,scene.stars ??= [],scene.glints ??= []));
+        item.core.setAttribute("d",particlePath(l,time*preset.speed,scene.stars ??= [],scene.glints ??= [],scene.writer));
       }
       if(l.keys.opacity){
         item.trace.style.opacity=String(l.opacity);

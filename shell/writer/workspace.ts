@@ -1,5 +1,6 @@
 import { undo, redo } from "@codemirror/commands";
 import { createEditor } from "./editor.ts";
+import { writerEffects } from "./effects/index.ts";
 import { documentFile, download, readFile } from "./files.ts";
 import { isCode, isProgram, projectPath } from "./paths.ts";
 import { dirty, markSaved, maxBytes, maxFiles, Project, type Buffer } from "./project.ts";
@@ -24,6 +25,7 @@ export async function write(name: string, signal: AbortSignal) {
   const promise = new Promise<void>(done => { resolve = done; });
   let editor!: ReturnType<typeof createEditor>;
   const project = new Project(name);
+  const effects = writerEffects(root);
   let countTimer = 0, messageTimer = 0, request = 0;
   let coding: ReturnType<typeof import("./tools.ts").tools> | undefined;
   const panels = sheets(sheet, focus);
@@ -86,6 +88,7 @@ export async function write(name: string, signal: AbortSignal) {
     updateFile();
     editor = createEditor(parent, next, {
       command,
+      update: effects.update,
       mode(value) {
         mode.textContent = value.toUpperCase();
         root.dataset.mode = value;
@@ -101,6 +104,7 @@ export async function write(name: string, signal: AbortSignal) {
         if (isProgram(project.current.file.name)) coding?.schedule(editor.view);
       },
     });
+    effects.attach(editor.view);
     void configure().catch(report);
     focus();
     if (draft) {
@@ -120,6 +124,7 @@ export async function write(name: string, signal: AbortSignal) {
     const { current } = project;
     download(current.file.name, current.file.encode(current.text));
     markSaved(current);
+    effects.save();
     updateFile();
     notify("Download started · " + current.file.name.split("/").pop());
   }
@@ -130,6 +135,7 @@ export async function write(name: string, signal: AbortSignal) {
     const bytes = pack(project.buffers);
     download("writer.zip", new Blob([new Uint8Array(bytes)], { type: "application/zip" }));
     for (const b of project.buffers) markSaved(b);
+    effects.save();
     updateFile();
     notify("Downloaded writer.zip");
   }
@@ -301,6 +307,7 @@ export async function write(name: string, signal: AbortSignal) {
     window.clearTimeout(countTimer);
     window.clearTimeout(messageTimer);
     coding?.destroy();
+    effects.destroy();
     editor?.destroy();
     root.close();
     root.remove();

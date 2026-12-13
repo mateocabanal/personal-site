@@ -19,6 +19,7 @@ export function typeLibraries() {
     for (const [, ref] of source.matchAll(/<reference lib="([^"]+)"/g)) include(ref);
   }
   include("es2022.full");
+  libs["/hooks.ts"] = read(resolve("#hooks"));
   for (const file of ["jsx-runtime.d.ts", "html.ts", "css.ts"]) {
     libs["/node_modules/@lumeland/ssx/" + file] = read(join(ssx, file));
   }
@@ -30,10 +31,12 @@ export async function buildWorkers(root: string) {
     bundle: true, minify: true, write: false as const, target: "es2022", conditions: ["worker"],
     entryNames: "writer-[name]-[hash]", outdir: "shell/commands",
   };
-  const [compiler, renderer] = await Promise.all([
+  const [compiler, client] = await Promise.all([
     build({ ...options, entryPoints: [join(root, "worker.ts")],
       define: { __writerLibs: JSON.stringify(typeLibraries()) } }),
-    build({ ...options, entryPoints: [join(root, "render.ts")] }),
+    build({ ...options, entryPoints: [join(root, "modules.ts")], globalName: "writerClient" }),
   ]);
+  const renderer = await build({ ...options, entryPoints: [join(root, "render.ts")],
+    define: { __writerClient: JSON.stringify(client.outputFiles[0].text) } });
   return { compiler: compiler.outputFiles[0], renderer: renderer.outputFiles[0].text };
 }

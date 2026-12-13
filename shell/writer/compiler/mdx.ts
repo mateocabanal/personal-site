@@ -1,8 +1,9 @@
 import { compileSync, createProcessor } from "@mdx-js/mdx";
 import remarkGfm from "remark-gfm";
+import { inlineHooks } from "./inline-hooks.ts";
 import type { Span } from "./model.ts";
 
-const options = { remarkPlugins: [remarkGfm], jsxImportSource: "@lumeland/ssx" };
+const options = { remarkPlugins: [remarkGfm, inlineHooks], jsxImportSource: "@lumeland/ssx" };
 const parser = createProcessor(options);
 interface Node {
   type: string;
@@ -41,6 +42,10 @@ export function parseMdx(text: string) {
   }
   return {
     spans, virtual, regions,
+    // The browser needs the component declarations without the article body.
+    client() {
+      return String(compileSync(imports.join("\n\n"), options));
+    },
     compile(region: Span) {
       const source = [...imports, text.slice(region.from, region.to)].join("\n\n");
       return String(compileSync(source, options));

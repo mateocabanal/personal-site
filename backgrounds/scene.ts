@@ -5,10 +5,24 @@ import type { GalaxyFrame } from "./galaxy-layout.ts";
 // or a copy of the rendered frame. SVG points use the 1600 x 1000 viewBox.
 // Projected star and sprite coordinates are in CSS pixels on both backends.
 export interface Scene {
+  writer?: WriterMotion;
   stars?: Point[];
   glints?: Glint[];
   terrain?: { rows: Point[][]; first: number };
   weather: WeatherLayer[];
+}
+export interface Ledge { left: number; right: number; y: number }
+
+// Writer is a separately bundled command. The live renderer lends it the
+// current scene and clock only while its dialog is open.
+export interface WriterMotion {
+  pace: number;
+  swell: number;
+  starlight: number;
+  focus?: { x: number; y: number; strength: number };
+  ledges: Ledge[];
+  catchDrop(ledge: Ledge, x: number): void;
+  frame(scene: Scene, elapsed: number, time: number): void;
 }
 export const scenes = new WeakMap<HTMLElement, Scene>();
 export const phosphorChars = "01|7/ACFx+:$";

@@ -8,7 +8,7 @@ import { componentFrame } from "./sandbox.ts";
 
 interface Output {
   spans: Span[];
-  blocks: (Span & { html: string })[];
+  blocks: (Span & { html: string; client?: string })[];
   problems: Problem[];
 }
 export const showOutput = StateEffect.define<Output>();
@@ -16,8 +16,9 @@ export const showOutput = StateEffect.define<Output>();
 class Preview extends WidgetType {
   html: string;
   close?: () => void;
-  constructor(html: string) { super(); this.html = html; }
-  eq(other: Preview) { return this.html === other.html; }
+  client?: string;
+  constructor(html: string, client?: string) { super(); this.html = html; this.client = client; }
+  eq(other: Preview) { return this.html === other.html && this.client === other.client; }
 
   toDOM(view: EditorView) {
     const box = document.createElement("div");
@@ -27,7 +28,7 @@ class Preview extends WidgetType {
       view.dispatch({ selection: { anchor }, scrollIntoView: true });
       view.focus();
     };
-    this.close = componentFrame(box, this.html, view, edit);
+    this.close = componentFrame(box, this.html, view, edit, this.client);
     return box;
   }
   destroy() { this.close?.(); }
@@ -59,8 +60,8 @@ function present(state: EditorState, data: Output) {
   function below(pos: number, widget: WidgetType) {
     marks.push(Decoration.widget({ widget, block: true, side: 1 }).range(doc.lineAt(pos).to));
   }
-  for (const { from, to, html } of data.blocks) {
-    const widget = new Preview(html);
+  for (const { from, to, html, client } of data.blocks) {
+    const widget = new Preview(html, client);
     const start = doc.lineAt(from).from, end = doc.lineAt(to).to;
     const overlaps = (range: Span) => start <= range.to && end >= range.from;
     if (from === to || selection.ranges.some(overlaps) || data.problems.some(overlaps)) {

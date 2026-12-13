@@ -19,7 +19,7 @@ const files = new Set(readdirSync(root, { recursive: true, encoding: "utf8" }));
 // A syntactically valid Vim command can still fail at module initialization.
 // Smoke-test the emitted entry and require a lazy edge from the registry.
 assert.match(read("site-shell.js"), /import\(["']\.\/shell\/commands\/writer\.js\?v=[a-f0-9]{12}["']\)/);
-assert.doesNotMatch(read("startup.js"), /commands\/writer|cm-vimMode/);
+assert.doesNotMatch(read("startup.js"), /commands\/writer|cm-vimMode|writer-effects|writer-glint/);
 const writer = await import(new URL("../_site/shell/commands/writer.js", import.meta.url).href);
 assert.equal(typeof writer.default.execute, "function");
 const command = read("shell/commands/writer.js");
@@ -54,6 +54,12 @@ for (const file of files) {
   if (file.endsWith(".html")) {
     const page = Page.create({ url: "/" + file, content: read(file) });
     const doc = page.document;
+    assert.equal(doc.querySelector("template[data-client]"), null, "Unresolved <Client> on " + file);
+    for (const script of doc.querySelectorAll('script[src^="/assets/client-"]')) {
+      const src = script.getAttribute("src")!;
+      assert.equal(script.getAttribute("type"), "module");
+      assert.ok(files.has(src.slice(1)), "Missing client script " + src);
+    }
     const shell = doc.querySelector(".web-shell");
     if (file === "index.html" || shell) {
       assert.ok(shell, `Missing terminal on ${file}`);
@@ -75,6 +81,7 @@ for (const file of files) {
     if (node.type !== "ImportDeclaration") continue;
     assert.notEqual(file, "startup.js", "Initial module must load without an import waterfall");
     const source = String(node.source.value);
+    assert.notEqual(source, "#hooks", "Unresolved #hooks in " + file);
     if (source.startsWith(".")) checkModule(source, file);
   }
   for (const [, source] of code.matchAll(/\bimport\(["'](\.[^"']+)["']\)/g)) checkModule(source, file);

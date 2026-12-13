@@ -1,4 +1,4 @@
-import { EditorView, drawSelection, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, placeholder } from "@codemirror/view";
+import { EditorView, drawSelection, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, placeholder, type ViewUpdate } from "@codemirror/view";
 import { Compartment, EditorSelection, EditorState, type Extension, type SelectionRange } from "@codemirror/state";
 import { javascript } from "@codemirror/lang-javascript";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -11,6 +11,7 @@ import { isCode } from "./paths.ts";
 import type { Buffer } from "./project.ts";
 
 interface Callbacks {
+  update(change: ViewUpdate): void;
   change(text: string): void;
   position(line: number, column: number, lines: number): void;
   mode(value: string): void;
@@ -69,6 +70,7 @@ export function createEditor(parent: HTMLElement, buffer: Buffer, callbacks: Cal
       }),
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of(update => {
+        callbacks.update(update);
         if (update.docChanged) callbacks.change(update.state.doc.toString());
         if (update.docChanged || update.selectionSet) {
           const { doc, selection } = update.state;
