@@ -14,6 +14,7 @@ export function layout() {
     <div class="buffer"></div>
     <div class="status">
       <button data-do="mode" title="Toggle insert and normal mode"></button>
+      <button data-do="buffers" title="Switch buffer (:buffers)" hidden></button>
       <button data-do="rename" title="Rename this download"></button>
       <span class="modified"></span>
       <span class="notice" role="status"></span>
@@ -23,7 +24,7 @@ export function layout() {
       <button data-do="save" title="Download file (:w)">[ save ]</button>
       <button data-do="menu" title="Writer menu (F1)">[ menu ]</button>
     </div>
-    <input type="file" accept="${extensions}" hidden>
+    <input type="file" accept="${extensions},.zip" multiple hidden>
     <dialog class="sheet" aria-labelledby="writer-title"></dialog>`;
   const css = document.createElement("style");
   css.textContent = styles;
@@ -43,13 +44,19 @@ export const help = `
     <dt>/text</dt><dd>Search · n / N next / previous</dd>
     <dt>:%s/a/b/g</dt><dd>Replace all a with b</dd>
     <dt>:new / :post</dt><dd>Blank buffer / Lume blog draft</dd>
-    <dt>:e</dt><dd>Open a UTF-8 file up to 2 MiB or drop it here</dd>
+    <dt>:e</dt><dd>Upload files or a project ZIP, or drop them here</dd>
+    <dt>:e path</dt><dd>Open or create a file, e.g. blog/cache.mdx</dd>
+    <dt>:buffers</dt><dd>Choose a buffer · :bn / :bp cycle · :b 2 jumps to buffer 2</dd>
+    <dt>:bd / :bd!</dt><dd>Close this buffer / discard it</dd>
+    <dt>:example</dt><dd>Try an MDX post with TSX and TypeScript imports</dd>
+    <dt>Ctrl+Space</dt><dd>Complete code or a relative import in Insert mode</dd>
+    <dt>:export</dt><dd>Download all buffers as writer.zip</dd>
     <dt>:w [name.md]</dt><dd>Download · Ctrl or Cmd + S also saves</dd>
-    <dt>:wq</dt><dd>Download and return to the terminal</dd>
+    <dt>:wq</dt><dd>Download and quit · multiple buffers become a ZIP</dd>
     <dt>:q / :q!</dt><dd>Quit / discard unsaved edits and quit</dd>
     <dt>:format</dt><dd>Formatting, tables, equations and code blocks</dd>
     <dt>:outline</dt><dd>Jump to a heading</dd>
     <dt>F1</dt><dd>Open the writer menu</dd>
   </dl>
   <p>Files stay in memory. Save downloads a copy. It never overwrites the original or publishes a post.</p>
-  <p>Move onto a formatted line to edit its Markdown. Close a code fence to render the block. HTML and MDX stay text and remote images appear as labels.</p>`;
+  <p>Use JSX inside .mdx and put typed code in .ts and .tsx buffers. Components render inline in isolation. Run enables inline scripts for that output. Only run code you trust.</p>`;

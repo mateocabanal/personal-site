@@ -86,9 +86,11 @@ site.use(purgecss());
 // Generate the command manifest before minification strips metadata comments.
 site.use(shellCommands());
 site.use(browserTypescript());
-site.use(writer());
+const writerBundles = writer();
+site.use(writerBundles.editor);
 if (process.env.LUME_LIVE_RELOAD !== "true") site.use(browserBundles());
 site.use(terser());
+site.use(writerBundles.compiler);
 
 // Vendor CSS is deliberately generated after PurgeCSS: search DOM is dynamic,
 // and Prism/KaTeX are loaded only on the pages that actually need them.

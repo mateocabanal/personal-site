@@ -1,17 +1,6 @@
-export const extensions = ".md,.markdown,.mdx,.txt";
+import { projectPath } from "./paths.ts";
+export { extensions, filename } from "./paths.ts";
 const limit = 2 * 1024 * 1024;
-
-export function filename(value: string) {
-  const name = value.trim();
-  if (!name || name.startsWith(".") || /[/\\:\x00-\x1f\x7f]/.test(name) || name.length > 180) {
-    throw new Error("Use a short filename without a directory.");
-  }
-  if (!name.includes(".")) return name + ".md";
-  if (!extensions.split(",").some(ext => name.toLowerCase().endsWith(ext))) {
-    throw new Error("Choose a .md, .markdown, .mdx or .txt file.");
-  }
-  return name;
-}
 
 export function slug(title: string) {
   return title.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "untitled";
@@ -31,13 +20,13 @@ export function documentFile(name: string, original = "") {
   const text = original.slice(bom.length).replace(/\r\n?/g, "\n");
   const eol = original.match(/\r\n?|\n/)?.[0] ?? "\n";
   return {
-    name: filename(name), text,
+    name: projectPath(name), text,
     encode: (body: string) => body === text ? original : bom + body.replaceAll("\n", eol),
   };
 }
 
 export async function readFile(file: File) {
-  const name = filename(file.name);
+  const name = projectPath(file.name);
   if (file.size > limit) throw new Error("Choose a text file up to 2 MiB.");
   let text: string;
   try {
@@ -49,10 +38,10 @@ export async function readFile(file: File) {
   return documentFile(name, text);
 }
 
-export function download(name: string, source: string) {
+export function download(name: string, source: string | Blob) {
   const link = document.createElement("a");
-  link.download = name;
-  link.href = URL.createObjectURL(new Blob([source], { type: "text/plain;charset=utf-8" }));
+  link.download = name.split("/").pop()!;
+  link.href = URL.createObjectURL(source instanceof Blob ? source : new Blob([source], { type: "text/plain;charset=utf-8" }));
   document.body.append(link);
   link.click();
   link.remove();

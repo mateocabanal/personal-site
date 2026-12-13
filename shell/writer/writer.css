@@ -129,3 +129,17 @@ body:has(.writer[open]) .site-shell { visibility: hidden; }
   .writer .status button { padding: 6px 4px; }
   .writer .notice:not(:empty) { bottom: 39px; }
 }
+
+.writer .md-component {
+  margin: 5px 14px 9px; padding: 6px 12px;
+  background: rgb(7 15 8 / .84); border-left: 2px solid var(--phosphor);
+}
+.writer .md-component iframe { display: block; width: 100%; height: 26px; border: 0; }
+.writer .writer-problem {
+  padding-inline: 16px; color: #ffc38b; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.writer .cm-editor .cm-tooltip { background: var(--ink); border: 1px solid var(--rule); color: var(--bright); }
+.writer .cm-tooltip-autocomplete ul { font: inherit; }
+.writer .cm-tooltip-autocomplete ul li[aria-selected] { color: var(--screen); background: var(--phosphor); }
+.writer .tok-tagName, .writer .tok-attributeName { color: var(--lavender); }
+.writer .cm-lintRange-error { text-decoration: underline wavy #f1ae7c; background-image: none; }

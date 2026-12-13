@@ -1,6 +1,9 @@
 import { undo, redo } from "@codemirror/commands";
 import { createEditor } from "./editor.ts";
-import { documentFile, download, filename, readFile } from "./files.ts";
+import { documentFile, download, readFile } from "./files.ts";
+import { isCode, isProgram, projectPath } from "./paths.ts";
+import { dirty, markSaved, maxBytes, maxFiles, Project, type Buffer } from "./project.ts";
+import { example } from "./example.ts";
 import type { Format } from "./format.ts";
 import { layout } from "./layout.ts";
 import { article } from "./preview.ts";
@@ -19,8 +22,9 @@ export async function write(name: string, signal: AbortSignal) {
   let resolve!: () => void;
   const promise = new Promise<void>(done => { resolve = done; });
   let editor!: ReturnType<typeof createEditor>;
-  let current = documentFile(name), text = "", saved = "";
+  const project = new Project(name);
   let countTimer = 0, messageTimer = 0, request = 0;
+  let coding: ReturnType<typeof import("./tools.ts").tools> | undefined;
   const panels = sheets(sheet, focus);
 
   function focus() {
@@ -32,28 +36,54 @@ export async function write(name: string, signal: AbortSignal) {
     window.clearTimeout(messageTimer);
     messageTimer = window.setTimeout(() => { message.textContent = ""; }, 5000);
   }
+  function report(error: unknown) { notify((error as Error).message); }
 
   function updateFile() {
-    find('[data-do="rename"]').textContent = current.name;
-    find(".modified").textContent = text === saved ? "" : "[+]";
+    const { current, buffers } = project;
+    const label = find('[data-do="rename"]');
+    label.textContent = current.file.name;
+    label.title = "Rename · " + current.file.name;
+    find(".modified").textContent = dirty(current) ? "[+]" : project.modified ? "[·]" : "";
+    const switcher = find('[data-do="buffers"]');
+    switcher.hidden = buffers.length === 1;
+    switcher.textContent = (buffers.indexOf(current) + 1) + "/" + buffers.length;
   }
 
   function countWords() {
     window.clearTimeout(countTimer);
-    const data = article(text);
-    const words = data.body.match(/\S+/g)?.length ?? 0;
-    find(".counts").textContent = words + (words === 1 ? " word" : " words") +
+    const { file, text } = project.current;
+    const counts = find(".counts");
+    if (isCode(file.name)) {
+      counts.textContent = file.name.split(".").pop()!.toUpperCase();
+      return;
+    }
+    const words = article(text).body.match(/\S+/g)?.length ?? 0;
+    counts.textContent = words + (words === 1 ? " word" : " words") +
       (words ? "  /  " + Math.ceil(words / 220) + " min" : "");
   }
 
-  function replace(file: ReturnType<typeof documentFile>, draft = false) {
-    editor?.destroy();
-    current = file;
-    text = current.text;
-    saved = draft ? "" : text;
+  async function configure() {
+    coding?.clear();
+    countWords();
+    const active = editor;
+    if (!isProgram(project.current.file.name)) {
+      editor.configure([]);
+      return;
+    }
+    const module = await import("./tools.ts");
+    if (controller.signal.aborted || editor !== active || !isProgram(project.current.file.name)) return;
+    coding ??= module.tools(project, notify);
+    active.configure(coding.extensions);
+    coding.schedule(active.view, 0);
+  }
+
+  function activate(next: Buffer, draft = false) {
+    if (editor && next === project.current) return focus();
+    editor?.destroy(true);
+    project.current = next;
     message.textContent = "";
     updateFile();
-    editor = createEditor(parent, text, {
+    editor = createEditor(parent, next, {
       command,
       mode(value) {
         mode.textContent = value.toUpperCase();
@@ -63,42 +93,80 @@ export async function write(name: string, signal: AbortSignal) {
         find(".position").textContent = `${line}:${column}  ${Math.round(100 * line / lines)}%`;
       },
       change(value) {
-        text = value;
+        project.current.text = value;
         updateFile();
         window.clearTimeout(countTimer);
         countTimer = window.setTimeout(countWords, 120);
+        if (isProgram(project.current.file.name)) coding?.schedule(editor.view);
       },
     });
-    countWords();
+    void configure().catch(report);
     focus();
     if (draft) {
-      editor.view.dispatch({ selection: { anchor: text.length }, scrollIntoView: true });
+      editor.view.dispatch({ selection: { anchor: next.text.length }, scrollIntoView: true });
       editor.insert();
     }
   }
 
-  function save(as?: string) {
-    const name = as ? filename(as) : current.name;
-    download(name, current.encode(text));
-    current.name = name;
-    saved = text;
+  function rename(name: string) {
+    project.current.file.name = project.unique(name);
     updateFile();
-    notify("Download started · " + name);
+    void configure().catch(report);
   }
 
-  function guard(next: () => void) {
-    if (text !== saved) panels.confirm(next, save);
-    else next();
+  function save(as?: string) {
+    if (as) rename(as);
+    const { current } = project;
+    download(current.file.name, current.file.encode(current.text));
+    markSaved(current);
+    updateFile();
+    notify("Download started · " + current.file.name.split("/").pop());
   }
 
-  async function upload(file: File) {
+  async function exportProject() {
+    const { pack } = await import("./archive.ts");
+    if (controller.signal.aborted) return;
+    const bytes = pack(project.buffers);
+    download("writer.zip", new Blob([new Uint8Array(bytes)], { type: "application/zip" }));
+    for (const b of project.buffers) markSaved(b);
+    updateFile();
+    notify("Downloaded writer.zip");
+  }
+
+  function quit(saveFirst = false) {
+    const multi = project.buffers.length > 1;
+    const saveAndQuit = () => {
+      if (multi) void exportProject().then(resolve, report);
+      else { save(); resolve(); }
+    };
+    if (saveFirst) saveAndQuit();
+    else if (project.modified) panels.confirm(resolve, saveAndQuit, multi);
+    else resolve();
+  }
+
+  async function upload(files: File[]) {
     const id = ++request;
-    try {
-      const next = await readFile(file);
-      if (id === request && !controller.signal.aborted && !sheet.open) guard(() => replace(next));
-    } catch (error) {
-      if (!controller.signal.aborted) notify((error as Error).message);
+    if (files.length > maxFiles) throw new Error("Open up to 64 files at once.");
+    const batch = [];
+    for (const file of files) {
+      if (/\.zip$/i.test(file.name)) {
+        if (files.length !== 1 || file.size > maxBytes + 65536) throw new Error("Open one project ZIP up to 8 MiB.");
+        const { unpack } = await import("./archive.ts");
+        batch.push(...unpack(new Uint8Array(await file.arrayBuffer())));
+      } else batch.push(await readFile(file));
     }
+    if (id === request && !controller.signal.aborted && !sheet.open) activate(project.add(batch));
+  }
+
+  function open(path: string) {
+    const name = projectPath(path);
+    activate(project.find(name) ?? project.add([documentFile(name)]));
+  }
+
+  function removeBuffer(force: boolean) {
+    const remove = () => activate(project.removeCurrent());
+    if (!force && dirty(project.current)) panels.confirm(remove, () => { save(); remove(); }, false);
+    else remove();
   }
 
   function format(kind: Format) {
@@ -108,25 +176,43 @@ export async function write(name: string, signal: AbortSignal) {
   }
 
   function command(action: string, arg = "") {
-    const blank = () => replace(documentFile("untitled.md"));
+    const { current, buffers } = project;
     try {
       switch (action) {
         case "write": case "save": save(arg); focus(); break;
-        case "wq": case "xit": save(arg); resolve(); break;
-        case "quit":
-          if (arg === "!") resolve();
-          else guard(resolve);
+        case "wq": case "xit": if (arg) rename(arg); quit(true); break;
+        case "quit": if (arg === "!") resolve(); else quit(); break;
+        case "rename": panels.rename(current.file.name, rename); break;
+        case "edit": case "open":
+          if (arg) open(arg);
+          else { focus(); picker.click(); }
           break;
-        case "rename": panels.rename(current.name, name => { current.name = name; updateFile(); }); break;
-        case "edit": case "open": focus(); picker.click(); break;
-        case "new": guard(blank); break;
+        case "new":
+          if (arg) open(arg);
+          else panels.create(open);
+          break;
+        case "buffers": panels.buffers(project, activate); break;
+        case "buffer": {
+          const target = /^\d+$/.test(arg) ? buffers[Number(arg) - 1] : project.find(arg);
+          if (!target) throw new Error("No such buffer · " + arg);
+          activate(target);
+          break;
+        }
+        case "bnext": activate(project.step(1)); break;
+        case "bprevious": activate(project.step(-1)); break;
+        case "bdelete": removeBuffer(arg === "!"); break;
+        case "example":
+          activate(project.add(example(), true));
+          editor.view.dispatch({ selection: { anchor: project.current.text.indexOf("<CacheLine") }, scrollIntoView: true });
+          break;
+        case "export": void exportProject().catch(report); break;
         case "post":
-          guard(() => panels.post((name, body) => replace(documentFile(name, body), true)));
+          panels.post((name, body) => activate(project.add([documentFile(name, body)], true), true));
           break;
         case "menu": panels.menu(command); break;
         case "help": panels.help(); break;
         case "format": panels.format(format); break;
-        case "outline": panels.outline(text, line => {
+        case "outline": panels.outline(current.text, line => {
           editor.view.dispatch({ selection: { anchor: editor.view.state.doc.line(line).from }, scrollIntoView: true });
         }); break;
         case "mode":
@@ -138,9 +224,7 @@ export async function write(name: string, signal: AbortSignal) {
           focus();
           break;
       }
-    } catch (error) {
-      notify((error as Error).message);
-    }
+    } catch (error) { report(error); }
   }
 
   root.onclick = event => {
@@ -170,9 +254,9 @@ export async function write(name: string, signal: AbortSignal) {
     }
   }, true);
   picker.onchange = () => {
-    const file = picker.files?.[0];
+    const files = Array.from(picker.files ?? []);
     picker.value = "";
-    if (file) void upload(file);
+    if (files.length) void upload(files).catch(report);
   };
   for (const type of ["dragover", "drop"] as const) {
     root.addEventListener(type, event => {
@@ -181,12 +265,11 @@ export async function write(name: string, signal: AbortSignal) {
       event.stopPropagation();
       if (type !== "drop" || sheet.open) return;
       const files = event.dataTransfer.files;
-      if (files.length === 1) void upload(files[0]);
-      else notify("Drop one text file at a time.");
+      if (files.length) void upload(Array.from(files)).catch(report);
     }, true);
   }
   window.addEventListener("beforeunload", event => {
-    if (text !== saved) { event.preventDefault(); event.returnValue = true; }
+    if (project.modified) { event.preventDefault(); event.returnValue = true; }
   }, lifetime);
   // Mobile browsers can leave the layout viewport behind the soft keyboard.
   const viewport = window.visualViewport;
@@ -206,12 +289,13 @@ export async function write(name: string, signal: AbortSignal) {
   document.body.append(root);
   try {
     root.showModal();
-    replace(current);
+    activate(project.current);
     await promise;
   } finally {
     controller.abort();
     window.clearTimeout(countTimer);
     window.clearTimeout(messageTimer);
+    coding?.destroy();
     editor?.destroy();
     root.close();
     root.remove();

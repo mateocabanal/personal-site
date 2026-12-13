@@ -1,4 +1,6 @@
-import { filename, newPost, slug } from "./files.ts";
+import { newPost, slug } from "./files.ts";
+import { projectPath } from "./paths.ts";
+import { dirty, type Buffer, type Project } from "./project.ts";
 import { formatKeys, help } from "./layout.ts";
 import { formats, type Format } from "./format.ts";
 import { outline } from "./preview.ts";
@@ -39,19 +41,33 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
   }
   return {
     help: () => show("writer / key reference", help),
-    confirm(next: () => void, save: () => void) {
-      show("Unsaved changes", `<p>Download your edits before leaving this buffer?</p>
+    confirm(next: () => void, save: () => void, multi: boolean) {
+      show("Unsaved changes", `<p>${multi ? "Download all buffers as writer.zip before quitting?" : "Download your edits before closing this buffer?"}</p>
         <div class="choices"><button autofocus>[ save first ]</button><button>[ discard ]</button><button>[ cancel ]</button></div>`);
       const [write, discard, cancel] = dialog.querySelectorAll<HTMLButtonElement>(".choices button");
-      write.onclick = () => { save(); close(); next(); };
+      write.onclick = () => { close(); save(); };
       discard.onclick = () => { close(); next(); };
       cancel.onclick = close;
     },
     rename(name: string, apply: (name: string) => void) {
       const input = form("Download name", '<label>Filename<input name="name" required autofocus></label>', "rename",
-        data => apply(filename(String(data.get("name"))))).querySelector("input")!;
+        data => apply(projectPath(String(data.get("name"))))).querySelector("input")!;
       input.value = name;
       input.select();
+    },
+    create(open: (name: string) => void) {
+      form("Open or create buffer", '<label>Project path<input name="name" placeholder="blog/post.mdx" required autofocus></label>',
+        "open", data => open(projectPath(String(data.get("name")))));
+    },
+    buffers(project: Project, select: (buffer: Buffer) => void) {
+      show("Buffers", '<div class="outline"></div>');
+      project.buffers.forEach((buffer, i) => {
+        const button = document.createElement("button");
+        button.textContent = (project.current === buffer ? "> " : "  ") + (i + 1) +
+          "  " + buffer.file.name + (dirty(buffer) ? " [+]" : "");
+        button.onclick = () => { close(); select(buffer); };
+        dialog.querySelector(".outline")!.append(button);
+      });
     },
     destination(kind: "link" | "image", apply: (url: string) => void) {
       form(kind === "link" ? "Insert link" : "Image reference",
@@ -66,7 +82,7 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
       const input = form("Code block", `
         <label>Language<input name="language" value="rust" list="writer-languages" autofocus></label>
         <datalist id="writer-languages">
-          ${["rust", "c", "cpp", "typescript", "javascript", "python", "json", "yaml", "bash"].map(lang => `<option>${lang}</option>`).join("")}
+          ${["rust", "c", "cpp", "typescript", "tsx", "javascript", "python", "json", "yaml", "bash"].map(lang => `<option>${lang}</option>`).join("")}
         </datalist>`, "insert", data => {
           const lang = String(data.get("language")).trim();
           if (!/^[\w+.-]*$/.test(lang)) throw new Error("Use one language name or leave it blank.");
@@ -83,7 +99,7 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
         <div class="hint">Starts with draft: true</div>`, "create draft", data => {
         const title = String(data.get("title")).trim();
         if (!title) throw new Error("Enter a title.");
-        const name = filename(String(data.get("name")) || slug(title));
+        const name = projectPath(String(data.get("name")) || slug(title));
         create(name, newPost(title, String(data.get("date")), String(data.get("description"))));
       });
       const [title, , date, name] = formEl.querySelectorAll("input");
@@ -93,10 +109,13 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
     },
     menu(command: (name: string) => void) {
       show("writer", `<div class="palette">
-        <button data-action="post">New post</button><button data-action="new">Blank file</button>
+        <button data-action="post">New post</button><button data-action="new">New buffer</button>
+        <button data-action="buffers">Buffers</button><button data-action="example">MDX example</button>
+        <button data-action="export">Export ZIP</button><button data-action="rename">Rename</button>
         <button data-action="open">Open</button><button data-action="save">Save</button>
         <button data-action="format">Format</button><button data-action="outline">Outline</button>
         <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
+        <button data-action="bdelete">Close buffer</button><button data-action="bnext">Next buffer</button>
         <button data-action="help">Key reference</button><button data-action="quit">Quit</button>
       </div>`);
       for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-action]")) {

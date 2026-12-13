@@ -22,6 +22,16 @@ assert.match(read("site-shell.js"), /import\(["']\.\/shell\/commands\/writer\.js
 assert.doesNotMatch(read("startup.js"), /commands\/writer|cm-vimMode/);
 const writer = await import(new URL("../_site/shell/commands/writer.js", import.meta.url).href);
 assert.equal(typeof writer.default.execute, "function");
+const command = read("shell/commands/writer.js");
+for (const name of ["tools", "archive"]) {
+  const lazy = command.match(new RegExp('import\\(["\']\\./(writer-' + name + '-[\\w-]+\\.js)\\?v='));
+  assert.ok(lazy, "Missing on-demand writer module " + name);
+  if (name === "tools") {
+    const worker = read("shell/commands/" + lazy[1]).match(/new Worker\(["']\/(shell\/commands\/writer-worker-[\w-]+\.js)["']/);
+    assert.ok(worker && files.has(worker[1]), "Missing hashed TypeScript worker");
+  }
+}
+assert.doesNotMatch(command, /writer-worker-|createLanguageService/);
 
 for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js", "backgrounds/webgpu.js",
   "shell/commands/mcrypt/worker.js", ...index.files.map((name: string) => "shell/files/" + name)]) {

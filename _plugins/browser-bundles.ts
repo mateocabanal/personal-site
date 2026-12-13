@@ -15,7 +15,9 @@ export default function browserBundles() {
       // TypeScript uses top-level this in its dynamic-import helper. In
       // native modules that binding is always undefined.
       context: "(void 0)",
-      input: ["/startup.js", "/site-shell.js", "/shell/commands/mcrypt/worker.js"],
+      // Keep the lazy writer entry at its command path when its optional
+      // language tools and ZIP module share parts of the editor.
+      input: ["/startup.js", "/site-shell.js", "/shell/commands/mcrypt/worker.js", "/shell/commands/writer.js"],
       preserveEntrySignatures: "allow-extension",
       plugins: [{
         name: "lume-modules",

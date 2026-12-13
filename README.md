@@ -97,10 +97,16 @@ when you move out of them. Click a rendered block to edit its source.
 | Normal mode | Action |
 | --- | --- |
 | `:post` | Create a blog post with title, description, date and `draft: true` |
-| `:e` | Choose a local UTF-8 file up to 2 MiB, or drop one in the editor |
+| `:e` | Upload UTF-8 files or a project ZIP. Drag and drop works too. |
+| `:e blog/cache.mdx` | Create or select a buffer by its project path |
+| `:example` | Open a working MDX draft with a TSX component and TypeScript helper |
+| `:buffers` / `:b 2` | Choose a buffer or jump to number 2 |
+| `:bn` / `:bp` | Next or previous buffer, keeping undo and cursor position |
+| `:bd` / `:bd!` | Close the current buffer or discard it without saving |
+| `:export` | Download all buffers and their relative paths as `writer.zip` |
 | `:w` or Ctrl/Cmd+S | Download the buffer under its current filename |
 | `:w notes.md` | Download under a new name |
-| `:wq` | Download and quit |
+| `:wq` | Download and quit. Multiple buffers download as a ZIP. |
 | `:q` / `:q!` | Return to the shell / discard changes and quit |
 | `v` / `V` | Select characters or lines for editing and formatting |
 | `:format` | Insert or format headings, lists, links, code, tables, equations and more |
@@ -108,17 +114,60 @@ when you move out of them. Click a rendered block to edit its source.
 | `:menu` or F1 | Open the writer menu |
 | `:help` | Show key bindings |
 
-The buffer stays in memory. Download a copy before closing the tab.
-Opening a file reads it in the browser. Saving doesn't overwrite the original,
-push to Git or publish anything. Supported extensions are `.md`, `.markdown`,
-`.mdx` and `.txt`. To use a downloaded draft here, place it in `blog/` and
-review it with `bun run serve`. Remove the draft flag when ready.
+Buffers stay in memory. Download a copy before closing the tab. Writer accepts
+`.md`, `.markdown`, `.mdx`, `.txt`, `.ts` and `.tsx` files. Project ZIPs support
+64 files, 2 MiB per file and 8 MiB total. Opening a file adds it to the
+project. An existing buffer with the same path stays intact. Saving downloads
+a copy to your device. It never updates Git or publishes a post.
 
-Rendering runs in the browser with HTML disabled. MDX components appear as
-text and external images as labels. Equations load KaTeX on demand and
-use native MathML. The editor lives in `shell/writer/`. The Lume plugin
-`_plugins/writer.ts` bundles CodeMirror, Vim bindings and editor styles into
-the lazy command graph for local builds and GitHub Pages.
+#### Writing MDX
+
+Start with `writer`, then run `:example` or choose **Menu → MDX example**.
+Change `bytes={128}` to `bytes={256}` and watch the result update. Use `:bn`
+to edit the TSX component and again to edit its TypeScript helper. Press
+Ctrl+Space in Insert mode for completions and Tab to accept one.
+
+For your own project, use `:e _includes/components/Cycles.tsx` to create a
+typed component. This site uses SSX for JSX rendering.
+
+```tsx
+export default function Cycles({ count }: { count: number }) {
+  return <strong>{count} cycles</strong>;
+}
+```
+
+Run `:e blog/latency.mdx` to use it. MDX accepts JSX and JavaScript exports
+directly. Keep TypeScript annotations in separate `.ts` or `.tsx` buffers.
+
+```mdx
+---
+title: Latency
+date: 2026-12-12
+draft: true
+---
+
+import Cycles from "../_includes/components/Cycles.tsx"
+
+An L1 hit takes <Cycles count={4} />.
+```
+
+The current paragraph shows both source and output. Move off the paragraph
+to read it, or return with the cursor to edit it. A default TSX component uses
+props from the first matching MDX import when available, otherwise it renders
+with empty props. Inline messages report syntax, type and rendering errors.
+The preview resolves relative TypeScript imports within the open project.
+The full Lume build supplies site data, plugins and any external packages.
+
+The compiler loads in a worker when you open MDX, TypeScript or TSX.
+Component code runs in a separate worker inside a sandboxed frame. Output
+is isolated from the page. Native controls work immediately. Select **Run**
+only for trusted inline scripts or event handlers. Press Escape to return
+to the editor. Plain Markdown keeps HTML disabled, shows remote images as
+labels and loads KaTeX on demand for equations.
+
+Use `:export` to preserve imports. Review the source before extracting the
+ZIP into your local site, then run `bun run serve` to check the draft.
+Remove `draft: true` when ready to publish.
 
 ### Adding virtual files
 

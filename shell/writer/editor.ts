@@ -1,11 +1,14 @@
 import { EditorView, drawSelection, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, placeholder } from "@codemirror/view";
-import { EditorSelection, EditorState, type SelectionRange } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, type Extension, type SelectionRange } from "@codemirror/state";
+import { javascript } from "@codemirror/lang-javascript";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching } from "@codemirror/language";
 import { vim, getCM, Vim } from "@replit/codemirror-vim";
 import { formatting, type Format } from "./format.ts";
 import { liveMarkdown } from "./live.ts";
 import { sourceLanguage } from "./language.ts";
+import { isCode } from "./paths.ts";
+import type { Buffer } from "./project.ts";
 
 interface Callbacks {
   change(text: string): void;
@@ -20,6 +23,7 @@ const handlers = new WeakMap<object, Callbacks>();
 for (const [name, prefix] of Object.entries({
   write: "w", quit: "q", edit: "e", wq: "wq", xit: "x", new: "new", post: "post",
   help: "h", menu: "menu", outline: "out", format: "form",
+  example: "example", buffers: "buffers", bnext: "bn", bprevious: "bp", bdelete: "bd", buffer: "b", export: "export",
 })) {
   Vim.defineEx(name, prefix, (cm, params) => {
     const arg = params.argString?.trim() ?? "";
@@ -43,18 +47,24 @@ class WriterView extends EditorView {
   }
 }
 
-export function createEditor(parent: HTMLElement, doc: string, callbacks: Callbacks) {
-  const view = new WriterView({
-    parent, doc,
+const language = new Compartment();
+const features = new Compartment();
+function syntax(name: string) {
+  return isCode(name) ? javascript({ typescript: true, jsx: /\.tsx$/i.test(name) }) : [sourceLanguage, liveMarkdown];
+}
+
+export function createEditor(parent: HTMLElement, buffer: Buffer, callbacks: Callbacks) {
+  const state = buffer.state ?? EditorState.create({
+    doc: buffer.text,
     extensions: [
-      vim(), lineNumbers(), drawSelection(), history(), sourceLanguage, liveMarkdown,
+      vim(), lineNumbers(), drawSelection(), history(), language.of(syntax(buffer.file.name)), features.of([]),
       // Leave two cells in the placeholder itself for Vim's block cursor.
       placeholder("\u00a0\u00a0" + (matchMedia("(pointer: coarse)").matches ? "Tap to write" : "Press i to start writing")),
       highlightActiveLine(), highlightActiveLineGutter(), bracketMatching(),
       EditorView.lineWrapping, EditorState.tabSize.of(4),
       EditorView.theme({}, { dark: true }),
       EditorView.contentAttributes.of({
-        "aria-label": "Markdown source", autocorrect: "off", autocapitalize: "off", spellcheck: "false",
+        "aria-label": "Writer source", autocorrect: "off", autocapitalize: "off", spellcheck: "false",
       }),
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of(update => {
@@ -67,11 +77,15 @@ export function createEditor(parent: HTMLElement, doc: string, callbacks: Callba
       }),
     ],
   });
+  const view = new WriterView({ parent, state });
+  view.scrollDOM.scrollTop = buffer.scroll;
   const cm = getCM(view)!;
   handlers.set(cm, callbacks);
   cm.on("vim-mode-change", () => callbacks.mode(cm.state.vim?.mode || "normal"));
   callbacks.mode("normal");
-  callbacks.position(1, 1, view.state.doc.lines);
+  const head = state.selection.main.head;
+  const line = state.doc.lineAt(head);
+  callbacks.position(line.number, head - line.from + 1, state.doc.lines);
   const key = (value: string) => Vim.handleKey(cm, value, "user");
   function insert() {
     if (cm.state.vim?.visualMode) key("<Esc>");
@@ -80,6 +94,9 @@ export function createEditor(parent: HTMLElement, doc: string, callbacks: Callba
   }
   return {
     view, insert,
+    configure(extensions: Extension) {
+      view.dispatch({ effects: [language.reconfigure(syntax(buffer.file.name)), features.reconfigure(extensions)] });
+    },
     escape() { key("<Esc>"); view.focus(); },
     format(type: Format, option?: string) {
       const { from, to } = view.state.selection.main;
@@ -87,7 +104,12 @@ export function createEditor(parent: HTMLElement, doc: string, callbacks: Callba
       insert();
       view.dispatch({ ...edit, scrollIntoView: true, userEvent: "input" });
     },
-    destroy() {
+    destroy(keep = false) {
+      if (keep) {
+        if (cm.state.vim?.insertMode || cm.state.vim?.visualMode) key("<Esc>");
+        buffer.scroll = view.scrollDOM.scrollTop;
+        buffer.state = view.state.update({ effects: features.reconfigure([]) }).state;
+      }
       handlers.delete(cm);
       view.destroy();
       // A new document starts without the previous file's registers or searches.
