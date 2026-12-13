@@ -50,6 +50,7 @@ site.add("/shell/filesystem.ts", "/shell/filesystem.js");
 site.add("/shell/registry.ts", "/shell/registry.js");
 site.add("/shell/arguments.ts", "/shell/arguments.js");
 site.add("/shell/input.ts", "/shell/input.js");
+site.add("/shell/syntax.ts", "/shell/syntax.js");
 site.add("/shell/effects", path => path.endsWith(".ts") ? path.slice(0, -3) + ".js" : path);
 site.add("/shell/commands", path => path.endsWith(".ts") ? path.slice(0, -3) + ".js" : path);
 site.ignore("/shell/commands.generated.d.ts", "/shell/types.ts", "/backgrounds/types.ts");

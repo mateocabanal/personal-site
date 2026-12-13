@@ -1,12 +1,14 @@
 import { formats, type Format } from "./format.ts";
 import { extensions } from "./files.ts";
 import styles from "./writer.css";
+import { currentScheme, paletteCSS } from "../syntax.ts";
 
 export function formatKeys(types: Format[]) {
   return types.map(type => `<button data-format="${type}">${formats[type][0]}</button>`).join("");
 }
 
 export function layout() {
+  document.documentElement.dataset.syntax = currentScheme();
   const root = document.createElement("dialog");
   root.className = "writer";
   root.setAttribute("aria-label", "Writer · Vim Markdown editor");
@@ -27,7 +29,7 @@ export function layout() {
     <input type="file" accept="${extensions},.zip" multiple hidden>
     <dialog class="sheet" aria-labelledby="writer-title"></dialog>`;
   const css = document.createElement("style");
-  css.textContent = styles;
+  css.textContent = paletteCSS() + styles;
   root.append(css);
   return root;
 }
@@ -56,6 +58,7 @@ export const help = `
     <dt>:q / :q!</dt><dd>Quit / discard unsaved edits and quit</dd>
     <dt>:format</dt><dd>Formatting, tables, equations and code blocks</dd>
     <dt>:outline</dt><dd>Jump to a heading</dd>
+    <dt>:colorscheme</dt><dd>Compare syntax colors · :colo ember selects Ember</dd>
     <dt>F1</dt><dd>Open the writer menu</dd>
   </dl>
   <p>Files stay in memory. Save downloads a copy. It never overwrites the original or publishes a post.</p>

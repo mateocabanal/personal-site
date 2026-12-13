@@ -65,10 +65,21 @@ body:has(.writer[open]) .site-shell { visibility: hidden; }
 .writer .cm-editor .cm-panels { font: inherit; color: var(--bright); background: var(--panel); border-color: var(--border); }
 .writer .cm-editor .cm-vim-panel { font: inherit; padding: 4px 14px; }
 .writer .cm-editor .cm-vim-panel input { width: 85%; }
-.writer :is(.tok-keyword,.tok-typeName,.tok-className,.tok-atom,.tok-bool,.tok-meta) { color: var(--lavender); }
-.writer :is(.tok-string,.tok-string2,.tok-number,.tok-literal,.tok-url) { color: var(--amber); }
-.writer :is(.tok-punctuation,.tok-operator,.tok-comment) { color: var(--muted); }
-.writer :is(.tok-heading,.tok-strong,.tok-definition) { color: var(--bright); text-shadow: var(--halo); }
+.writer :is(.tok-variableName,.tok-local,.tok-definition) { color: var(--syntax-base); }
+.writer .tok-keyword { color: var(--syntax-keyword); }
+.writer :is(.tok-typeName,.tok-className,.tok-namespace) { color: var(--syntax-type); }
+.writer :is(.tok-propertyName,.tok-attributeName) { color: var(--syntax-property); }
+.writer :is(.tok-function,.tok-tagName) { color: var(--syntax-function); }
+.writer :is(.tok-atom,.tok-bool,.tok-constant,.tok-variableName2,.tok-string2) { color: var(--syntax-constant); }
+.writer :is(.tok-string,.tok-literal,.tok-url) { color: var(--syntax-string); }
+.writer .tok-number { color: var(--syntax-number); }
+.writer :is(.tok-meta,.tok-macroName,.tok-labelName) { color: var(--syntax-meta); }
+.writer .tok-operator { color: var(--syntax-operator); }
+.writer .tok-punctuation { color: var(--syntax-punctuation); }
+.writer .tok-comment { color: var(--syntax-comment); }
+.writer .tok-inserted { color: #94ed99; }
+.writer .tok-deleted { color: #ff9296; }
+.writer :is(.tok-heading,.tok-strong) { color: var(--bright); text-shadow: var(--halo); }
 .writer .tok-emphasis { font-style: italic; }
 
 /* Native lines retain their positions in the document, including inside fences. */
@@ -82,7 +93,7 @@ body:has(.writer[open]) .site-shell { visibility: hidden; }
   background: rgb(7 15 8 / .84);
   box-shadow: inset 2px 0 var(--border);
 }
-.writer .md-code-start, .writer .md-code-start .tok-labelName { color: var(--lavender); }
+.writer .md-code-start, .writer .md-code-start .tok-labelName { color: var(--syntax-meta); }
 .writer .md-complete { opacity: 0; }
 .writer .md-block { padding: 0 16px; cursor: text; overflow-wrap: anywhere; }
 .writer .md-block header:not(:empty) { border-bottom: 1px dashed var(--border); padding-bottom: 8px; color: var(--muted); }
@@ -141,5 +152,18 @@ body:has(.writer[open]) .site-shell { visibility: hidden; }
 .writer .cm-editor .cm-tooltip { background: var(--ink); border: 1px solid var(--rule); color: var(--bright); }
 .writer .cm-tooltip-autocomplete ul { font: inherit; }
 .writer .cm-tooltip-autocomplete ul li[aria-selected] { color: var(--screen); background: var(--phosphor); }
-.writer .tok-tagName, .writer .tok-attributeName { color: var(--lavender); }
 .writer .cm-lintRange-error { text-decoration: underline wavy #f1ae7c; background-image: none; }
+
+.writer .schemes button {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  width: 100%; padding: 8px 12px; text-align: left;
+  color: var(--muted); border-left: 2px solid transparent;
+}
+.writer .schemes button:is(:hover,:focus-visible) {
+  background: var(--panel); color: var(--bright);
+  border-left-color: var(--phosphor); outline: none;
+}
+.writer .schemes .swatches { display: flex; gap: 2px; }
+.writer .schemes .swatches span { width: 1ch; height: 12px; }
+.writer .schemes .syntax-sample { grid-column: 1 / -1; white-space: normal; }
+.writer .schemes + .hint { margin: 12px 0 0; }

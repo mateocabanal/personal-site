@@ -8,6 +8,7 @@ import type { Format } from "./format.ts";
 import { layout } from "./layout.ts";
 import { article } from "./preview.ts";
 import { sheets } from "./sheets.ts";
+import { chooseScheme } from "../syntax.ts";
 
 export async function write(name: string, signal: AbortSignal) {
   const root = layout();
@@ -210,6 +211,10 @@ export async function write(name: string, signal: AbortSignal) {
           panels.post((name, body) => activate(project.add([documentFile(name, body)], true), true));
           break;
         case "menu": panels.menu(command); break;
+        case "colorscheme":
+          if (!arg) panels.colorscheme(name => command("colorscheme", name));
+          else { notify("Syntax colors · " + chooseScheme(arg)); focus(); }
+          break;
         case "help": panels.help(); break;
         case "format": panels.format(format); break;
         case "outline": panels.outline(current.text, line => {

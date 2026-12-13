@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, basename, join } from "node:path";
 import type Site from "@lumeland/core/site.ts";
 import type { Page } from "@lumeland/core/file.ts";
+import { paletteCSS, storageKey } from "../shell/syntax.ts";
 
 function dependency(plugin: string, asset: string) {
   return createRequire(import.meta.resolve(plugin)).resolve(asset);
@@ -35,8 +36,20 @@ export function codeAndMathAssets() {
     if (code.length) {
       const url = "/assets/prism.css";
       const css = await readFile(new URL("../_includes/styles/prism-phosphor.css", import.meta.url), "utf8");
-      (await site.getOrCreatePage(url)).text = css;
-      for (const page of code) stylesheet(site, page, url);
+      (await site.getOrCreatePage(url)).text = paletteCSS() + "\n" + css;
+      for (const page of code) {
+        // Prism groups primitive types with control keywords in these grammars.
+        for (const token of page.document.querySelectorAll("pre:is(.language-rust,.language-c,.language-cpp,.language-go) .token.keyword")) {
+          if (/^(?:[iu](?:8|16|32|64|128|size)|f32|f64|bool|char|str|void|int|float|double|short|long|unsigned|signed)$/.test(token.textContent ?? "")) {
+            token.classList.add("type");
+          }
+        }
+        // Restore the reader's colors before first paint, only on code pages.
+        const init = page.document.createElement("script");
+        init.textContent = `try{document.documentElement.dataset.syntax=localStorage.getItem("${storageKey}")||""}catch{}`;
+        page.document.head.appendChild(init);
+        stylesheet(site, page, url);
+      }
     }
     if (math.length) {
       const url = "/assets/katex.css";

@@ -1,6 +1,7 @@
 import { StateEffect, StateField, type EditorState, type Range } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
-import { classHighlighter, highlightTree } from "@lezer/highlight";
+import { highlightTree } from "@lezer/highlight";
+import { highlighters } from "./language.ts";
 import { tsxLanguage } from "@codemirror/lang-javascript";
 import type { Problem, Span } from "./compiler/model.ts";
 import { componentFrame } from "./sandbox.ts";
@@ -51,7 +52,7 @@ function present(state: EditorState, data: Output) {
   const marks: Range<Decoration>[] = [];
   for (const { from, to } of data.spans) {
     const tree = tsxLanguage.parser.parse(doc.sliceString(from, to));
-    highlightTree(tree, classHighlighter, (start, end, name) => {
+    highlightTree(tree, highlighters, (start, end, name) => {
       marks.push(Decoration.mark({ class: name }).range(from + start, from + end));
     });
   }

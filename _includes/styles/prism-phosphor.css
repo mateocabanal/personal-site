@@ -1,14 +1,7 @@
-/* Prism token colors for mateo.term.
-   Three hues: green phosphor, lavender, and warm amber. */
+/* Palette variables also drive Writer's CodeMirror and MDX highlighting. */
 pre[class*="language-"] {
-  --syntax-keyword: #c8a6db;
-  --syntax-type: #d5b5e6;
-  --syntax-function: #a6ff8a;
-  --syntax-literal: #dfc17a;
-  --syntax-comment: #72966c;
-  --syntax-punctuation: #80ab79;
   background: #040804;
-  color: var(--phosphor);
+  color: var(--syntax-base);
   border: 1px solid var(--border);
   padding: 1rem;
   margin: 1rem 0;
@@ -32,76 +25,20 @@ pre[class*="language-"] > code[class*="language-"] {
   text-shadow: var(--glow-code, none);
 }
 
-/* Follow the token's own green, lavender or amber hue. */
-pre[class*="language-"] .token {
-  text-shadow: var(--glow-code, none);
-}
-
-/* Keep structural punctuation quiet, and emphasize meaningful tokens. */
-pre[class*="language-"] .token.comment,
-pre[class*="language-"] .token.block-comment,
-pre[class*="language-"] .token.prolog,
-pre[class*="language-"] .token.doctype,
-pre[class*="language-"] .token.cdata {
-  color: var(--syntax-comment);
-}
-
-pre[class*="language-"] .token.punctuation,
-pre[class*="language-"] .token.operator,
-pre[class*="language-"] .token.entity {
-  color: var(--syntax-punctuation);
-}
-
-pre[class*="language-"] .token.property,
-pre[class*="language-"] .token.attr-name,
-pre[class*="language-"] .token.variable,
-pre[class*="language-"] .token.parameter {
-  color: var(--phosphor);
-}
-
-pre[class*="language-"] .token.function,
-pre[class*="language-"] .token.function-name,
-pre[class*="language-"] .token.function-definition,
-pre[class*="language-"] .token.macro,
-pre[class*="language-"] .token.tag,
-pre[class*="language-"] .token.selector,
-pre[class*="language-"] .token.inserted {
-  color: var(--syntax-function);
-}
-
-pre[class*="language-"] .token.keyword,
-pre[class*="language-"] .token.atrule,
-pre[class*="language-"] .token.directive,
-pre[class*="language-"] .token.important {
-  color: var(--syntax-keyword);
-}
-
-pre[class*="language-"] .token.class-name,
-pre[class*="language-"] .token.type,
-pre[class*="language-"] .token.builtin,
-pre[class*="language-"] .token.namespace,
-pre[class*="language-"] .token.annotation {
-  color: var(--syntax-type);
-}
-
-pre[class*="language-"] .token.string,
-pre[class*="language-"] .token.char,
-pre[class*="language-"] .token.number,
-pre[class*="language-"] .token.boolean,
-pre[class*="language-"] .token.constant,
-pre[class*="language-"] .token.symbol,
-pre[class*="language-"] .token.regex,
-pre[class*="language-"] .token.attr-value,
-pre[class*="language-"] .token.url,
-pre[class*="language-"] .token.deleted {
-  color: var(--syntax-literal);
-}
-
-pre[class*="language-"] .token.bold {
-  font-weight: bold;
-  text-shadow: var(--glow-code-bold, none);
-}
-
-pre[class*="language-"] .token.italic {
-  font-style: italic;
-}
+pre[class*="language-"] .token { text-shadow: var(--glow-code, none); }
+pre .token:is(.comment, .block-comment, .prolog, .doctype, .cdata) { color: var(--syntax-comment); }
+pre .token:is(.punctuation, .entity) { color: var(--syntax-punctuation); }
+pre .token:is(.operator, .arrow, .spread) { color: var(--syntax-operator); }
+pre .token:is(.variable, .parameter, .plain-text) { color: var(--syntax-base); }
+pre .token:is(.keyword, .atrule, .important) { color: var(--syntax-keyword); }
+pre .token:is(.class-name, .type, .builtin, .namespace, .generic) { color: var(--syntax-type); }
+pre .token:is(.function, .function-name, .function-definition, .function-variable, .tag, .selector) { color: var(--syntax-function); }
+pre .token:is(.property, .attr-name, .literal-property) { color: var(--syntax-property); }
+pre .token:is(.string, .char, .attr-value, .url, .template-string) { color: var(--syntax-string); }
+pre .token:is(.number, .unit) { color: var(--syntax-number); }
+pre .token:is(.boolean, .constant, .symbol, .null, .regex, .escape) { color: var(--syntax-constant); }
+pre .token:is(.macro, .annotation, .directive, .decorator, .attribute, .hashbang) { color: var(--syntax-meta); }
+pre .token.inserted { color: #94ed99; }
+pre .token.deleted { color: #ff9296; }
+pre .token.bold { font-weight: bold; text-shadow: var(--glow-code-bold, none); }
+pre .token.italic { font-style: italic; }

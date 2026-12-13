@@ -94,6 +94,14 @@ code block and shows its language. You can edit the highlighted code directly.
 Move onto either fence to edit it. Tables, equations and blog headers render
 when you move out of them. Click a rendered block to edit its source.
 
+Run `colorscheme` at the website prompt or `:colorscheme` inside Writer to
+compare syntax colors. Aurora is the default, Ember favors warm tones, Tide
+uses blues and teals, and Arcade has vivid pink and lime accents. Choose a
+palette with `:colo tide` or **Menu → Syntax colors**. The choice stays in
+this browser and applies to Writer and published code blocks. Use
+`colorscheme reset` to restore Aurora. The palette values live in
+`shell/syntax.ts` and leave the terminal text and background unchanged.
+
 | Normal mode | Action |
 | --- | --- |
 | `:post` | Create a blog post with title, description, date and `draft: true` |

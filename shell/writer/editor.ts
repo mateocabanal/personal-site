@@ -6,7 +6,7 @@ import { bracketMatching } from "@codemirror/language";
 import { vim, getCM, Vim } from "@replit/codemirror-vim";
 import { formatting, type Format } from "./format.ts";
 import { liveMarkdown } from "./live.ts";
-import { sourceLanguage } from "./language.ts";
+import { highlighting, sourceLanguage } from "./language.ts";
 import { isCode } from "./paths.ts";
 import type { Buffer } from "./project.ts";
 
@@ -23,6 +23,7 @@ const handlers = new WeakMap<object, Callbacks>();
 for (const [name, prefix] of Object.entries({
   write: "w", quit: "q", edit: "e", wq: "wq", xit: "x", new: "new", post: "post",
   help: "h", menu: "menu", outline: "out", format: "form",
+  colorscheme: "colo",
   example: "example", buffers: "buffers", bnext: "bn", bprevious: "bp", bdelete: "bd", buffer: "b", export: "export",
 })) {
   Vim.defineEx(name, prefix, (cm, params) => {
@@ -57,7 +58,7 @@ export function createEditor(parent: HTMLElement, buffer: Buffer, callbacks: Cal
   const state = buffer.state ?? EditorState.create({
     doc: buffer.text,
     extensions: [
-      vim(), lineNumbers(), drawSelection(), history(), language.of(syntax(buffer.file.name)), features.of([]),
+      vim(), lineNumbers(), drawSelection(), history(), highlighting, language.of(syntax(buffer.file.name)), features.of([]),
       // Leave two cells in the placeholder itself for Vim's block cursor.
       placeholder("\u00a0\u00a0" + (matchMedia("(pointer: coarse)").matches ? "Tap to write" : "Press i to start writing")),
       highlightActiveLine(), highlightActiveLineGutter(), bracketMatching(),

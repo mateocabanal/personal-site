@@ -4,6 +4,7 @@ import { dirty, type Buffer, type Project } from "./project.ts";
 import { formatKeys, help } from "./layout.ts";
 import { formats, type Format } from "./format.ts";
 import { outline } from "./preview.ts";
+import { currentScheme, names, sample, schemes, type Scheme } from "../syntax.ts";
 
 export function sheets(dialog: HTMLDialogElement, focus: () => void) {
   function close() {
@@ -82,7 +83,7 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
       const input = form("Code block", `
         <label>Language<input name="language" value="rust" list="writer-languages" autofocus></label>
         <datalist id="writer-languages">
-          ${["rust", "c", "cpp", "typescript", "tsx", "javascript", "python", "json", "yaml", "bash"].map(lang => `<option>${lang}</option>`).join("")}
+          ${["rust", "c", "cpp", "typescript", "tsx", "javascript", "jsx", "python", "json", "yaml", "bash", "go", "sql", "diff", "toml", "docker", "markdown"].map(lang => `<option>${lang}</option>`).join("")}
         </datalist>`, "insert", data => {
           const lang = String(data.get("language")).trim();
           if (!/^[\w+.-]*$/.test(lang)) throw new Error("Use one language name or leave it blank.");
@@ -116,11 +117,43 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
         <button data-action="format">Format</button><button data-action="outline">Outline</button>
         <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
         <button data-action="bdelete">Close buffer</button><button data-action="bnext">Next buffer</button>
+        <button data-action="colorscheme">Syntax colors</button>
         <button data-action="help">Key reference</button><button data-action="quit">Quit</button>
       </div>`);
       for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-action]")) {
         button.onclick = () => { close(); command(button.dataset.action!); };
       }
+    },
+    colorscheme(select: (name: Scheme) => void) {
+      show("Syntax colors", '<div class="schemes"></div><p class="hint">j/k move · Enter apply · Esc cancel</p>');
+      const list = dialog.querySelector<HTMLElement>(".schemes")!;
+      const selected = currentScheme();
+      const choices = names.map((name, index) => {
+        const button = document.createElement("button");
+        button.dataset.scheme = name;
+        button.setAttribute("aria-pressed", String(name === selected));
+        const label = document.createElement("span");
+        label.textContent = (name === selected ? "[x] " : "[ ] ") + name;
+        const swatches = document.createElement("span");
+        swatches.className = "swatches";
+        swatches.setAttribute("aria-hidden", "true");
+        for (const color of Object.values(schemes[name])) {
+          const chip = document.createElement("span");
+          chip.style.backgroundColor = color;
+          swatches.append(chip);
+        }
+        button.append(label, swatches, sample(name));
+        button.onclick = () => { close(); select(name); };
+        button.onkeydown = event => {
+          const step = ({ j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[event.key];
+          if (!step) return;
+          event.preventDefault();
+          choices[(index + step + names.length) % names.length].focus();
+        };
+        list.append(button);
+        return button;
+      });
+      choices[names.indexOf(selected)].focus();
     },
     format(apply: (kind: Format) => void) {
       show("Insert / format", '<div class="palette">' + formatKeys(Object.keys(formats) as Format[]) + '</div>');
