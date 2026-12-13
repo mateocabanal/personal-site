@@ -16,6 +16,13 @@ assert.ok(Array.isArray(index.files) && Array.isArray(index.posts) && Array.isAr
 const indexVersion = createHash("sha256").update(read("shell/posts.json")).digest("hex").slice(0, 12);
 
 const files = new Set(readdirSync(root, { recursive: true, encoding: "utf8" }));
+// A syntactically valid Vim command can still fail at module initialization.
+// Smoke-test the emitted entry and require a lazy edge from the registry.
+assert.match(read("site-shell.js"), /import\(["']\.\/shell\/commands\/writer\.js\?v=[a-f0-9]{12}["']\)/);
+assert.doesNotMatch(read("startup.js"), /commands\/writer|cm-vimMode/);
+const writer = await import(new URL("../_site/shell/commands/writer.js", import.meta.url).href);
+assert.equal(typeof writer.default.execute, "function");
+
 for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js", "backgrounds/webgpu.js",
   "shell/commands/mcrypt/worker.js", ...index.files.map((name: string) => "shell/files/" + name)]) {
   assert.ok(files.has(asset), `Missing ${asset}`);

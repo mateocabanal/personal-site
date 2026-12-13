@@ -1,0 +1,118 @@
+import { filename, newPost, slug } from "./files.ts";
+import { formatKeys, help } from "./layout.ts";
+import { formats, type Format } from "./format.ts";
+import { outline } from "./preview.ts";
+
+export function sheets(dialog: HTMLDialogElement, focus: () => void) {
+  function close() {
+    dialog.close();
+    dialog.replaceChildren();
+    focus();
+  }
+
+  // Only the fixed UI markup is passed as HTML. File names, headings and
+  // user-entered text always go through DOM text or form value properties.
+  function show(title: string, html: string) {
+    dialog.innerHTML = `
+      <div class="sheet-title"><h2 id="writer-title"></h2><button type="button">[ close ]</button></div>
+      ${html}`;
+    dialog.querySelector("h2")!.textContent = title;
+    dialog.querySelector("button")!.onclick = close;
+    dialog.oncancel = event => { event.preventDefault(); close(); };
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
+  }
+
+  function form(title: string, fields: string, action: string, submit: (data: FormData) => void) {
+    show(title, `<form>${fields}<p role="alert"></p><button class="primary">[ ${action} ]</button></form>`);
+    const element = dialog.querySelector("form")!;
+    element.onsubmit = event => {
+      event.preventDefault();
+      try {
+        submit(new FormData(element));
+        if (dialog.open) close();
+      } catch (error) {
+        element.querySelector("p")!.textContent = (error as Error).message;
+      }
+    };
+    return element;
+  }
+  return {
+    help: () => show("writer / key reference", help),
+    confirm(next: () => void, save: () => void) {
+      show("Unsaved changes", `<p>Download your edits before leaving this buffer?</p>
+        <div class="choices"><button autofocus>[ save first ]</button><button>[ discard ]</button><button>[ cancel ]</button></div>`);
+      const [write, discard, cancel] = dialog.querySelectorAll<HTMLButtonElement>(".choices button");
+      write.onclick = () => { save(); close(); next(); };
+      discard.onclick = () => { close(); next(); };
+      cancel.onclick = close;
+    },
+    rename(name: string, apply: (name: string) => void) {
+      const input = form("Download name", '<label>Filename<input name="name" required autofocus></label>', "rename",
+        data => apply(filename(String(data.get("name"))))).querySelector("input")!;
+      input.value = name;
+      input.select();
+    },
+    destination(kind: "link" | "image", apply: (url: string) => void) {
+      form(kind === "link" ? "Insert link" : "Image reference",
+        '<label>URL or path<input name="url" required autofocus placeholder="https://"></label>',
+        "insert", data => {
+          const url = String(data.get("url")).trim();
+          if (!url || /^(?!https?:|mailto:)[a-z][\w+.-]*:/i.test(url)) throw new Error("Use a web address or path.");
+          apply(url.replace(/[\s()<>]/g, c => "%" + c.charCodeAt(0).toString(16)));
+        });
+    },
+    language(apply: (language: string) => void) {
+      const input = form("Code block", `
+        <label>Language<input name="language" value="rust" list="writer-languages" autofocus></label>
+        <datalist id="writer-languages">
+          ${["rust", "c", "cpp", "typescript", "javascript", "python", "json", "yaml", "bash"].map(lang => `<option>${lang}</option>`).join("")}
+        </datalist>`, "insert", data => {
+          const lang = String(data.get("language")).trim();
+          if (!/^[\w+.-]*$/.test(lang)) throw new Error("Use one language name or leave it blank.");
+          apply(lang);
+        }).querySelector("input")!;
+      input.select();
+    },
+    post(create: (name: string, text: string) => void, blank?: () => void) {
+      const formEl = form("New blog post", `
+        <label>Title<input name="title" required autofocus></label>
+        <label>Description<input name="description"></label>
+        <label>Date<input type="date" name="date" required></label>
+        <label>Filename<input name="name" placeholder="untitled.md"></label>
+        <div class="hint">Starts with draft: true</div>`, "create draft", data => {
+        const title = String(data.get("title")).trim();
+        if (!title) throw new Error("Enter a title.");
+        const name = filename(String(data.get("name")) || slug(title));
+        create(name, newPost(title, String(data.get("date")), String(data.get("description"))));
+      });
+      const [title, , date, name] = formEl.querySelectorAll("input");
+      const now = new Date();
+      date.value = new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      title.oninput = () => { name.placeholder = slug(title.value) + ".md"; };
+      if (blank) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "[ blank file ]";
+        button.onclick = () => { close(); blank(); };
+        formEl.append(button);
+      }
+    },
+    format(apply: (kind: Format) => void) {
+      show("Insert / format", '<div class="palette">' + formatKeys(Object.keys(formats) as Format[]) + '</div>');
+      for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-format]")) {
+        button.onclick = () => { close(); apply(button.dataset.format as Format); };
+      }
+    },
+    outline(text: string, jump: (line: number) => void) {
+      const headings = outline(text);
+      show("Outline", headings.length ? '<div class="outline"></div>' : "<p>Add Markdown headings to jump between sections.</p>");
+      for (const { label, level, line } of headings) {
+        const button = document.createElement("button");
+        button.textContent = String(line).padStart(3) + "  " + "  ".repeat(level - 1) + label;
+        button.onclick = () => { close(); jump(line); };
+        dialog.querySelector(".outline")!.append(button);
+      }
+    },
+  };
+}

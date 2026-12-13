@@ -29,6 +29,7 @@ import siteShell from "./_plugins/site-shell.ts";
 import shellCommands from "./_plugins/shell-commands.ts";
 import browserBundles from "./_plugins/browser-bundles.ts";
 import browserTypescript from "./_plugins/browser-typescript.ts";
+import writer from "./_plugins/writer.ts";
 
 const site = lume({ location: new URL("https://mateocabanal.ca/") });
 site.ignore("/bun.lock", "/README.md", "/tests");
@@ -85,6 +86,7 @@ site.use(purgecss());
 // Generate the command manifest before minification strips metadata comments.
 site.use(shellCommands());
 site.use(browserTypescript());
+site.use(writer());
 if (process.env.LUME_LIVE_RELOAD !== "true") site.use(browserBundles());
 site.use(terser());
 

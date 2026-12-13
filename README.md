@@ -81,6 +81,39 @@ You can type `ls projects` or `projects` from any page. Run `about` to read the
 introduction or `font` to browse fonts. `clear` (or Ctrl+L) clears everything above
 the prompt. Use `cat /banner.txt` to restore the navigation bar.
 
+### Writer
+
+Run `writer` at the website prompt to start a blank Markdown buffer or
+`writer notes.md` to choose its download name. The editor loads on demand.
+Press `i` to type and Escape to return to Vim Normal mode. On a touch screen,
+tap the editor to type and the mode label to return to Normal mode.
+
+| Normal mode | Action |
+| --- | --- |
+| `:post` | Create a blog post with title, description, date and `draft: true` |
+| `:e` | Choose a local UTF-8 file up to 2 MiB, or drop one in the editor |
+| `:w` or Ctrl/Cmd+S | Download the buffer under its current filename |
+| `:w notes.md` | Download under a new name |
+| `:wq` | Download and quit |
+| `:q` / `:q!` | Return to the shell / discard changes and quit |
+| `v` / `V` | Select characters or lines for editing and formatting |
+| `:format` | Insert or format headings, lists, links, code, tables, equations and more |
+| `:outline` | Jump to a Markdown heading |
+| `:split` / `:source` / `:preview` | Change layout |
+| `:help` | Show key bindings |
+
+The buffer stays in memory. Download a copy before closing the tab.
+Opening a file reads it in the browser. Saving doesn't overwrite the original,
+push to Git or publish anything. Supported extensions are `.md`, `.markdown`,
+`.mdx` and `.txt`. To use a downloaded draft here, place it in `blog/` and
+review it with `bun run serve`. Remove the draft flag when ready.
+
+The preview renders Markdown with HTML disabled. MDX components appear as
+text and external images as labels. Equations load KaTeX on demand and
+use native MathML. The editor lives in `shell/writer/`. The Lume plugin
+`_plugins/writer.ts` bundles CodeMirror, Vim bindings and editor styles into
+the lazy command graph for local builds and GitHub Pages.
+
 ### Adding virtual files
 
 Put a UTF-8 text file directly in `shell/files/`, for example `shell/files/now.txt`.
