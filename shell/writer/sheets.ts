@@ -117,7 +117,8 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
         <button data-action="format">Format</button><button data-action="outline">Outline</button>
         <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
         <button data-action="bdelete">Close buffer</button><button data-action="bnext">Next buffer</button>
-        <button data-action="example" data-arg="ascii">ASCII example</button><button data-action="colorscheme">Syntax colors</button>
+        <button data-action="example" data-arg="ascii">ASCII example</button><button data-action="example" data-arg="3d">3D example</button>
+        <button data-action="colorscheme">Syntax colors</button>
         <button data-action="help">Key reference</button><button data-action="quit">Quit</button>
       </div>`);
       for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-action]")) {

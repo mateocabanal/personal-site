@@ -20,6 +20,8 @@ export interface SpriteSurface {
 }
 export interface SceneSurface extends SpriteSurface {
   mark(mark: SceneMark): void;
+  // Dense emitters can composite directly on the shared sub-cell lattice.
+  samples?(paint: (image: ImageData, scaleX: number, scaleY: number) => void): void;
 }
 
 export interface PathStyle {
@@ -30,5 +32,6 @@ export interface PathStyle {
 }
 // Geometry producers can emit light, paths, or non-text geometry masks.
 export interface RadianceSurface extends SceneSurface {
+  samples: NonNullable<SceneSurface["samples"]>;
   path(data: string, material: PathStyle): void;
 }

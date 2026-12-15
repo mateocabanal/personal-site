@@ -1,3 +1,5 @@
+export const galaxyStyle = { cellWidth: 5, cellHeight: 8, exposure: 1.44, edgeStrength: .95, glow: .96, glowRadius: 4 };
+
 type Box = Pick<DOMRect, "top" | "bottom" | "right">;
 export interface GalaxyFrame {
   travel: number;
@@ -113,7 +115,8 @@ export function followTerminal(shell: HTMLElement, redraw: () => void) {
       }
       visible.push(prompt);
       if (status.textContent) visible.push(status.getBoundingClientRect());
-      const next = readingDepth(shell.getBoundingClientRect(), height, visible);
+      // Leave room for the banner and startup listings before diving.
+      const next = readingDepth(shell.getBoundingClientRect(), height, visible) ** 2;
       if (target === undefined || Math.abs(next - target) > .015 || next === 0 || next === 1) target = next;
       dirty = false;
     }

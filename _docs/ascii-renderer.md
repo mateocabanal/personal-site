@@ -78,7 +78,64 @@ export function Clock() {
 <Clock />
 ```
 
+## 3D in MDX
+
+Open `writer`, type `:example 3d` and select **Run** for the full cube
+example. Here is a smaller mesh with four triangular faces.
+
+```mdx
+import { ASCII } from "#ascii"
+
+export function Tetrahedron() {
+  const vertices = [[1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1]]
+  const faces = [[0,1,2], [0,3,1], [0,2,3], [1,3,2]]
+
+  function draw({ surface, time }) {
+    surface.mesh({ vertices, faces, pitch: 0.4, yaw: time, distance: 5 })
+  }
+
+  return <ASCII animate label="Rotating tetrahedron" draw={draw} />
+}
+
+<Tetrahedron />
+```
+
+Each vertex is an `[x, y, z]` triple. Each face lists zero-based vertex
+indices around a convex, planar polygon. Faces are opaque with two-sided
+flat shading. Use a hex `color` such as `"#92e9ac"`. Each `mesh` call clips
+against the near plane, triangulates faces and compares reciprocal depth
+per sample. Put intersecting geometry in one call to share the depth buffer.
+Separate calls layer in drawing order.
+
+For stars or custom geometry, import `{ perspective }` from `"#ascii"`.
+Inside `draw(frame)`, create the camera once, then reuse it for every point.
+
+```js
+const project = perspective(frame, { pitch: 0.5, yaw: frame.time, distance: 4 })
+const p = project(1, 0, -1)
+if (p) {
+  const size = 0.08 * p.scale
+  frame.surface.mark({
+    x: p.x, y: p.y, width: size, height: size, color: "#92e9ac", light: 1
+  })
+}
+```
+
+The positive axes point right, down and away from the eye. Angles are in
+radians. Both APIs apply `spin` in the model plane, `yaw` around Y, `pitch`
+around X, then `roll` in the image plane. The eye defaults to four world
+units from the origin. Focal length `focal` defaults to the shorter frame
+dimension in CSS pixels. The projector returns `undefined` at or behind
+the near plane. Visible points include CSS coordinates, `scale` in pixels
+per world unit and `range` along the viewing axis. Marks layer in draw order.
+
 ## Drawing a scene
+
+Galaxy uses the same perspective camera. It projects the bulge, spiral
+arms and close flyby particles into 512 depth bins and draws far to near.
+A star behind the disk loses light where the sight line intersects a spiral
+dust lane. The renderer places radial light profiles directly on the 3 × 3
+sample grid. The shared classifier and both presenters then run as usual.
 
 `backgrounds/engine.ts` manages preset changes, keyframes, timing, device pixel
 ratio and prompt contacts. Its `ascii` option takes a `Partial<AsciiStyle>`.

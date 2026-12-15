@@ -101,6 +101,11 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
       ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
       surface.globalAlpha = 1;
     },
+    samples(paint) {
+      const image = ctx.getImageData(0, 0, source.width, source.height);
+      paint(image, scaleX, scaleY);
+      ctx.putImageData(image, 0, 0);
+    },
     mark({ x, y, width, height, color, light, angle = 0 }) {
       if (
         !Number.isFinite(x + y + width + height + light + angle) ||

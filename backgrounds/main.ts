@@ -67,6 +67,7 @@ function mount(host: HTMLElement) {
       options.createVectorLayer = (await import("./vectors.ts")).createVectorLayer;
     }
     const layout = name === "galaxy" ? await import("./galaxy-layout.ts") : undefined;
+    if (layout) options.ascii = layout.galaxyStyle;
     if (token !== revision) return;
     cleanup?.();
     cleanup = undefined;

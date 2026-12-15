@@ -44,7 +44,7 @@ site.add("/startup.ts", "/startup.js");
 site.add("/hooks.ts", "/hooks.js");
 site.add("/font-preference.ts", "/font-preference.js");
 // Only browser modules belong in the asset graph.
-for (const name of ["main", "frames", "viewport", "particles", "scene", "engine", "vectors", "patterns", "weather", "fronts", "rain", "rain-glyphs", "snow", "galaxy", "galaxy-layout", "galaxy-space", "galaxy-arm", "pixels", "tide", "ascii", "ascii-canvas", "ascii-gpu", "radiance", "presets", "library"]) {
+for (const name of ["main", "frames", "viewport", "particles", "scene", "engine", "vectors", "patterns", "weather", "fronts", "rain", "rain-glyphs", "snow", "galaxy", "perspective", "galaxy-light", "galaxy-particles", "galaxy-layout", "galaxy-space", "galaxy-arm", "pixels", "tide", "ascii", "ascii-canvas", "ascii-gpu", "radiance", "presets", "library"]) {
   site.add(`/backgrounds/${name}.ts`, `/backgrounds/${name}.js`);
 }
 site.add("/shell-loader.ts", "/shell-loader.js");

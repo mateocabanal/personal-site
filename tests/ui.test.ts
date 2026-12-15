@@ -151,7 +151,7 @@ test("Writer supports #ascii completions and checks frame and mark types", () =>
   const props = read(text, prefix.length).items!.map(item => item.label);
   for (const prop of ["draw", "animate", "height", "ascii", "label"]) assert.ok(props.includes(prop), prop);
   const methods = read(text, text.indexOf(".mark") + 1).items!.map(item => item.label);
-  for (const method of ["mark", "path", "drawImage"]) assert.ok(methods.includes(method), method);
+  for (const method of ["mark", "path", "drawImage", "mesh"]) assert.ok(methods.includes(method), method);
   assert.match(read(text).result!.problems[0].message, /missing.*width/);
 });
 
@@ -205,4 +205,17 @@ export const Text = () => <div>ASCII</div>
   assert.equal(plain.html, "<div>ASCII</div>");
   const [bad] = await render([{ name: "bad.mdx", text: 'import { ASCII } from "#ascii"\n\n<ASCII draw={() => {}} />' }]);
   assert.match(bad.error!, /exported MDX or TSX component/);
+});
+
+test("the Writer 3D example uses the typed ASCII mesh API and waits for Run", async () => {
+  const [demo] = await render(example("3d"));
+  assert.equal(demo.error, undefined);
+  assert.match(demo.html, /data-ui-root="mdx:Cube"/);
+  assert.match(demo.html, /aria-label="Rotating cube"/);
+  assert.ok(demo.client);
+  const active = "frame.tsx";
+  const text = `import { perspective } from "#ascii"
+    const project = perspective({width: 200, height: 200}, {yaw: 1})
+    export const point = project(1,2,3)?.range`;
+  assert.deepEqual(check({ active, files: [{ name: active, text }], id: 2 }).result!.problems, []);
 });

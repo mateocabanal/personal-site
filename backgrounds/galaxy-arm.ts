@@ -22,7 +22,7 @@ export function armDust(count: number, random: () => number, normal: () => numbe
 }
 
 type Project = ReturnType<typeof galaxyProjector>;
-type Paint = (dust: boolean, color: string, x: number, y: number, size: number, alpha: number) => void;
+type Paint = (dust: boolean, color: string, x: number, y: number, size: number, alpha: number, range: number) => void;
 
 export function drawArmDust(dust: Float32Array, time: number, project: Project, paint: Paint,
   w: number, h: number, dpr: number, colors: string[][], detail: number, close = detail) {
@@ -45,7 +45,7 @@ export function drawArmDust(dust: Float32Array, time: number, project: Project, 
     const glow = (thin ? close : detail) * fade * fog * (.22 + .68 * light);
     if (glow < 1 / 255) continue;
     const { x, y, range } = p;
-    paint(light <= .95, color, x * dpr, y * dpr, size, glow);
+    paint(light <= .95, color, x * dpr, y * dpr, size, glow, range);
     // Trace a short exposure along each nearby particle's orbit. The
     // perspective projection naturally shortens these trails in the distance.
     if (thin && range < .025 && light > .28) {
@@ -59,7 +59,7 @@ export function drawArmDust(dust: Float32Array, time: number, project: Project, 
       for (let j = 1; j <= 3; j++) {
         const t = j / 3;
         paint(true, color, (x + t * dx) * dpr, (y + t * dy) * dpr, size * (1 - t * .4),
-          strength * (1 - t * .8));
+          strength * (1 - t * .8), range + t * (tail.range - range));
       }
     }
   }

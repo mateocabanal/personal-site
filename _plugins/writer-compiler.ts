@@ -21,7 +21,9 @@ export function typeLibraries() {
   include("es2022.full");
   libs["/hooks.ts"] = read(resolve("#hooks"));
   libs["/ascii/index.ts"] = read(resolve("#ascii"));
-  libs["/backgrounds/surface.ts"] = read(join(dirname(resolve("#hooks")), "backgrounds/surface.ts"));
+  for (const file of ["surface.ts", "perspective.ts"]) {
+    libs["/backgrounds/" + file] = read(join(dirname(resolve("#hooks")), "backgrounds", file));
+  }
   const ui = dirname(resolve("#ui"));
   for (const file of readdirSync(ui).filter(name => /\.tsx?$/.test(name))) {
     libs["/ui/" + file] = read(join(ui, file));

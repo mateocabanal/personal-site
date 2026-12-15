@@ -2,11 +2,12 @@ import { animationFrames } from "../../backgrounds/frames.ts";
 import { createRadianceRenderer } from "../../backgrounds/radiance.ts";
 import type { RadianceSurface } from "../../backgrounds/surface.ts";
 import { canvasMetrics, watchViewport } from "../../backgrounds/viewport.ts";
+import { meshRenderer } from "./mesh.ts";
 import type { ASCIIFrame, ASCIIProps } from "./index.ts";
 
 // Author coordinates are CSS pixels. Preserve source crop coordinates and
 // the renderer's normalized SVG viewBox when scaling to the backing store.
-function drawingSurface(target: RadianceSurface, dpr: number): ASCIIFrame["surface"] {
+function drawingSurface(target: RadianceSurface, dpr: number, width: number, height: number): ASCIIFrame["surface"] {
   return {
     get globalAlpha() { return target.globalAlpha; },
     set globalAlpha(value) { target.globalAlpha = value; },
@@ -14,6 +15,7 @@ function drawingSurface(target: RadianceSurface, dpr: number): ASCIIFrame["surfa
       target.mark({ x: x * dpr, y: y * dpr, width: width * dpr, height: height * dpr, color, light, angle });
     },
     path: target.path,
+    mesh: meshRenderer(target, { width, height }, dpr),
     drawImage(image, x, y, w = image.width, h = image.height, dx?: number, dy?: number, dw?: number, dh?: number) {
       if (dx === undefined) target.drawImage(image, x * dpr, y * dpr, w * dpr, h * dpr);
       else target.drawImage(image, x, y, w, h, dx * dpr, dy! * dpr, dw! * dpr, dh! * dpr);
@@ -71,7 +73,7 @@ export function mountASCII(host: HTMLElement, { animate, ascii, draw }: ASCIIPro
     dpr = metrics.dpr;
     if (w && h) {
       renderer.resize(metrics);
-      surface = drawingSurface(renderer.surface, dpr);
+      surface = drawingSurface(renderer.surface, dpr, width, height);
       redraw();
     }
     frames?.sync();

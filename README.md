@@ -256,6 +256,10 @@ The compiler mounts the enclosing exported component. It can also live in a
 a static illustration. See the [drawing API](_docs/ascii-renderer.md#article-demos)
 for paths, canvas images, style options and manual redraws.
 
+For 3D, open **Menu → 3D example** or type `:example 3d` in Writer. Select
+**Run** to see a shaded cube. Use [`surface.mesh` for solid faces or
+`perspective` for points](_docs/ascii-renderer.md#3d-in-mdx).
+
 ### Article controls
 
 Use a `.mdx` file for interactive articles. In the terminal, `writer example.mdx`
@@ -715,7 +719,11 @@ effects and the galaxy load on demand.
 | `backgrounds/snow.ts` | Drifting crystals and powder on the banner during snowfall |
 | `backgrounds/galaxy.ts` | 3D ASCII Milky Way |
 | `backgrounds/galaxy-layout.ts` | Visible terminal output and camera easing |
-| `backgrounds/galaxy-space.ts` | Spiral path, camera orientation and 3D projection |
+| `backgrounds/galaxy-space.ts` | Spiral path and camera orientation |
+| `backgrounds/perspective.ts` | Shared perspective camera for Galaxy and MDX |
+| `backgrounds/galaxy-particles.ts` | Seeded bulge, spiral arms, disk and field stars |
+| `backgrounds/galaxy-light.ts` | Spiral dust absorption and depth-sorted star light |
+| `_includes/ascii/mesh.ts` | Clipped, depth-tested solid faces for MDX |
 | `backgrounds/galaxy-arm.ts` | Fine strands of stars inside the spiral arm |
 | `backgrounds/pixels.ts` | Tide facets and Ember masks |
 | `backgrounds/tide.ts` | Wave heights, reflected starlight and ripples from the command line |
@@ -763,7 +771,8 @@ out from the cursor.
 Rain and Matrix both use fewer particles in portrait layouts.
 `bg galaxy` keeps the terminal steady while the camera follows a spiral
 arm. The bright inner stars orbit faster than the outer disk. Nearby stars
-can share a cell. As lines fill the screen, the camera dives
+can share a cell. Dust in the disk dims stars on the far side. As lines
+fill the screen, the camera dives
 between the stars and skims the bright filaments inside the arm. Pixel trails sweep
 under the camera from the lower left and recede around the bend on the
 right. The preset stays at full brightness throughout. Run `clear` to
@@ -795,7 +804,7 @@ separately to preserve the edges of the letters.
 
 Rain keeps the wind direction each drop encountered at the start of its fall.
 The galaxy has 25,000 seeded stars and rotating, reactive spiral arms in
-green and lavender. Reduced motion pauses animation, increased contrast
+green and lavender around a warm core. Reduced motion pauses animation, increased contrast
 hides the background, and hidden tabs suspend animation. The terminal keeps
 its usual phosphor color for reading.
 

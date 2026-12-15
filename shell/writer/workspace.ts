@@ -210,7 +210,7 @@ export async function write(name: string, signal: AbortSignal) {
         case "bdelete": removeBuffer(arg === "!"); break;
         case "example":
           activate(project.add(example(arg), true));
-          editor.view.dispatch({ selection: { anchor: project.current.text.indexOf(arg === "ascii" ? "<Demo" : "<CacheLine") }, scrollIntoView: true });
+          editor.view.dispatch({ selection: { anchor: project.current.text.search(/^<[A-Z]/m) }, scrollIntoView: true });
           break;
         case "export": void exportProject().catch(report); break;
         case "post":

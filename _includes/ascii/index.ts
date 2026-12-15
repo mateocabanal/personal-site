@@ -2,12 +2,20 @@ import { jsx } from "@lumeland/ssx/jsx-runtime";
 import { useUnmount } from "#hooks";
 import { bindMount, scope, type Binding } from "../ui/bindings.ts";
 import type { AsciiStyle, RadianceSurface } from "../../backgrounds/surface.ts";
+import type { Camera } from "../../backgrounds/perspective.ts";
 import { mountASCII } from "./mount.ts";
 
+export { perspective, type Camera, type Projection } from "../../backgrounds/perspective.ts";
 export type { AsciiStyle } from "../../backgrounds/surface.ts";
 
+export interface Mesh extends Camera {
+  vertices: readonly (readonly number[])[];
+  faces: readonly (readonly number[])[];
+  color?: string;
+}
+
 export interface ASCIIFrame {
-  surface: Omit<RadianceSurface, "clearRect">;
+  surface: Omit<RadianceSurface, "clearRect" | "samples"> & { mesh(model: Mesh): void };
   width: number;
   height: number;
   dpr: number;
