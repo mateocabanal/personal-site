@@ -46,9 +46,18 @@ test("spiral dust absorbs light behind the midplane from either side", () => {
   for (const side of [-1, 1]) {
     const eye = { x: 0, y: 0, z: side };
     assert.equal(transmission(eye, 0.3, 0.2, side * 0.08), 1);
+    const embedded = transmission(eye, 0.3, 0.2, 0);
+    assert.ok(embedded > transmission(eye, 0.3, 0.2, -side * 0.08) && embedded < 1);
     assert.ok(transmission(eye, 0.3, 0.2, -side * 0.08) < 0.9);
     assert.equal(transmission(eye, 2, 0.2, -side * 0.08), 1);
   }
+});
+
+test("dust between the eye and the bulge casts a deeper shadow at grazing angles", () => {
+  const high = transmission({ x: 0, y: 0, z: 1 }, 0, 0, -.05);
+  const low = transmission({ x: 1.2, y: 0, z: .2 }, 0, 0, -.05);
+  assert.ok(high > .9 && low < .1);
+  assert.equal(transmission({ x: 1.2, y: 0, z: .2 }, 0, 0, .05), 1);
 });
 
 function buffer(width = 64) {

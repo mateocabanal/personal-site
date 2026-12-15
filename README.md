@@ -769,14 +769,14 @@ recalling a letter lights the flake it touches, and `clear` sends a gust
 out from the cursor.
 `bg matrix` leaves the characters in place as the light passes between rows.
 Rain and Matrix both use fewer particles in portrait layouts.
-`bg galaxy` keeps the terminal steady while the camera follows a spiral
-arm. The bright inner stars orbit faster than the outer disk. Nearby stars
-can share a cell. Dust in the disk dims stars on the far side. As lines
-fill the screen, the camera dives
-between the stars and skims the bright filaments inside the arm. Pixel trails sweep
-under the camera from the lower left and recede around the bend on the
-right. The preset stays at full brightness throughout. Run `clear` to
-pull back to the whole galaxy. Reduced motion skips the flight.
+`bg galaxy` keeps the terminal steady as the camera orbits the galaxy.
+Move the mouse to shift the viewpoint slightly. Nearby stars pass faster
+than the distant spiral. Dust lanes cross the warm central bulge, and
+individual stars occasionally brighten and fade. As lines fill the screen,
+the camera dives into an arm and tightens the view between twisting
+filaments. Trails sweep underneath and recede around the bend on the
+right. Run `clear` to pull back to the whole galaxy. Reduced motion skips
+the flight and mouse movement.
 `bg tide` places drifting stars above softly glowing waves across the bottom
 third of the screen. Larger swells arrive in sets. Stars glint on the water
 below them, and ripples bend the reflected light. Recalling a command briefly

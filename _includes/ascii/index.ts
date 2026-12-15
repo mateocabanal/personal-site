@@ -15,7 +15,7 @@ export interface Mesh extends Camera {
 }
 
 export interface ASCIIFrame {
-  surface: Omit<RadianceSurface, "clearRect" | "samples"> & { mesh(model: Mesh): void };
+  surface: Omit<RadianceSurface, "clearRect" | "samples" | "bloom"> & { mesh(model: Mesh): void };
   width: number;
   height: number;
   dpr: number;

@@ -1,8 +1,16 @@
 import type { Layer } from "./presets.ts";
 import type { SceneSurface, Metrics, WeatherLayer } from "./types.ts";
 import type { Disk } from "./scene.ts";
-import { armAngle, galaxyProjector, galaxyView, nearPlane, rideArm, streamRadius } from "./galaxy-space.ts";
-import { StarLight, transmission } from "./galaxy-light.ts";
+import {
+  armAngle,
+  foregroundProjector,
+  galaxyProjector,
+  galaxyView,
+  nearPlane,
+  rideArm,
+  streamRadius,
+} from "./galaxy-space.ts";
+import { StarLight, starGlow, transmission } from "./galaxy-light.ts";
 import { drawArmDust } from "./galaxy-arm.ts";
 import { bulge, galaxyParticles } from "./galaxy-particles.ts";
 export { galaxyParticles } from "./galaxy-particles.ts";
@@ -81,13 +89,14 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
     const time = t * l.speed,
       turn = (time * TAU) / l.rotationPeriod;
     const frame = disk.frame?.(w, h, t);
-    const view = galaxyView(l, w, h, time, frame?.travel);
+    const view = galaxyView(l, w, h, time, frame?.travel, frame?.look);
     const project = galaxyProjector(view);
-    const { eyeX, eyeY, scale, roll, pitch } = view;
+    const { scale, roll, pitch } = view;
     const travel = frame?.travel ?? 0;
-    lights.begin(view.distance);
+    lights.begin(view.range);
     const resolve = clamp((travel - 0.12) / 0.36, 0, 1);
     const detail = resolve * resolve * (3 - 2 * resolve);
+    const visible = (x: number, y: number) => x >= -74 && x <= w + 74 && y >= -74 && y <= h + 74;
     const approach = clamp((travel - 0.39) / 0.5, 0, 1);
     const close = approach * approach * (3 - 2 * approach);
     function paint(
@@ -98,10 +107,11 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
       size: number,
       alpha: number,
       range: number,
+      glow = 0,
     ) {
       if (alpha < 0.014) return;
-      const diameter = Math.max(0.65 * dpr, ph * size * (dust ? 0.11 : 0.33));
-      lights.add(range, x, y, diameter, clamp(alpha * l.opacity, 0, 1), color);
+      const diameter = Math.max(0.65 * dpr, ph * (size * (dust ? 0.11 : 0.33) + 1.5 * glow));
+      lights.add(range, x, y, diameter, clamp(alpha * l.opacity, 0, 1), color, glow);
     }
     // Prompt contacts and the drawing surface share stable star identities.
     // An impact travels with its star even as the camera banks or zooms.
@@ -119,6 +129,10 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
       }
       boosts[index] = (1 - age) ** 2;
     }
+    // Normalize to the preset's twinkle settings. Both controls can also
+    // disable the larger, slower glows independently of prompt impacts.
+    const glowTime = (time * l.twinkleRate) / 2.2;
+    const frequency = l.twinkleRate > 0 ? Math.min(1.5, l.twinkle / 0.077) : 0;
     function star(
       index: number,
       x: number,
@@ -129,14 +143,22 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
       light: number,
       accent: boolean,
       range: number,
+      seed: number,
+      pool: number,
     ) {
       if (light < 0.014) return;
       disk.positions[index * 2] = x;
       disk.positions[index * 2 + 1] = y;
       disk.light[index] = light;
       disk.accent[index] = accent ? 1 : 0;
+      // The camera sees far fewer stars inside an arm. Fade in a second
+      // set of candidates there, without switching identities mid-glow.
+      const rank = seed & 4095;
+      const weight = rank < 4 * frequency ? 1 : rank < 80 * frequency ? pool : 0;
+      const glow = weight && starGlow(seed, glowTime) * weight * Math.min(1, light * 5);
       const boost = boosts[index];
-      paint(speck, color, x * dpr, y * dpr, size * (1 + boost * 0.5), light + boost * (1 - light), range);
+      const power = light + (1 - light) * Math.max(boost, glow);
+      paint(speck, color, x * dpr, y * dpr, size * (1 + boost * 0.5), power, range, glow);
     }
     const waveSin = Math.sin(turn * 3),
       waveCos = Math.cos(turn * 3);
@@ -146,22 +168,24 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
     const symbolFraction = clamp(scale / 3600, 0.03, 0.22);
     const density = clamp(scale / 550, 0.16, 1.3);
     const warm = l.color === DEFAULT_GREEN[1] && l.glow === DEFAULT_LAVENDER[1];
-    const coreColors = ["#fff9e2", "#ffda8c", "#f9b480", "#ddabec", "#bae6ff"];
+    const coreColors = ["#fffcda", "#ffe592", "#ffb367", "#ff948c", "#e9aeef"];
+    const foreground = foregroundProjector(view, time, travel);
     for (let i = 0; i < field.length; i++) {
-      const s = field[i],
-        depth = 0.09 + s[2] * 0.3;
-      const x = ((s[0] + 1) * w - eyeX * scale * depth) % w;
-      const y = ((s[1] + 1) * h - eyeY * scale * depth) % h;
+      const s = field[i];
+      const p = foreground(s[0], s[1], hash(i + 1) / 0x100000000);
+      if (!p || !visible(p.x, p.y)) continue;
       star(
         stars.length / 5 + i,
-        x,
-        y,
-        s[2] <= 0.33,
+        p.x,
+        p.y,
+        s[2] <= 0.26,
         colors[s[3] ? 1 : 0][s[2] > 0.6 ? 3 : 1],
-        0.6 + 2 * s[2] ** 3,
-        s[2] * 0.74,
+        (0.62 + 2.1 * s[2] ** 2) / p.fraction,
+        p.fade * Math.min(1, s[2] / (0.38 + 0.64 * p.fraction)),
         s[3],
-        24,
+        p.range,
+        hash(~i),
+        1,
       );
     }
     if (detail) drawArmDust(dust, time, project, paint, w, h, dpr, colors, detail, close);
@@ -204,17 +228,18 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
       const point = project(x, y, z);
       if (!point) continue;
       const { x: px, y: py, range } = point;
-      const size = clamp(Math.sqrt(Math.max(0.44, view.distance) / range), 0.62, 1.8);
+      if (!visible(px, py)) continue;
+      const ratio = Math.max(0.44, view.distance) / range;
+      const size = clamp(ratio + (Math.sqrt(ratio) - ratio) * detail, 0.62, 1.8);
       const fade = clamp((range - nearPlane) / 0.008, 0, 1);
       const accent = stars[k + 4] > 0.5;
-      if (px < -60 || px > w + 60 || py < -60 || py > h + 60) continue;
       // Resolve pinpoints on the chosen arm as they approach the camera.
       const symbol = (n >>> 8) / 0x1000000 < symbolFraction * (arm < 0 ? 0.58 : 1);
       const radius2 = x * x + y * y + z * z;
       const core = arm === bulge;
       const color =
         core && warm
-          ? coreColors[Math.min(4, Math.floor(Math.sqrt(radius2) * 32))]
+          ? coreColors[Math.min(4, Math.floor(Math.sqrt(radius2) * 20))]
           : warm && arm >= 0 && n % 3 === 0
             ? accent
               ? "#a595ff"
@@ -228,10 +253,29 @@ export function createGalaxyLayer(_initial: Layer): WeatherLayer {
       const resolved = flowing ? detail : 0;
       const brightness = core ? 0.62 : arm < 0 ? 0.38 : (0.79 + stars[k + 3]) * (0.82 + 0.18 * size);
       const intensity = (symbol ? 1 : brightness * density) * (flowing ? 1 : 1 - close);
+      // Scattered light from small groups of stars. Project the haze with
+      // the group and attenuate it by the same dust as the emitting stars.
+      if (detail < 1 && n % 31 === 0 && (core || arm >= 0)) {
+        const radius = Math.min(h * 0.25, point.scale * (core ? 0.15 : 0.108));
+        const energy = alpha * (1 - detail) * l.opacity * (core ? 0.024 : 0.108);
+        ctx.bloom?.(px * dpr, py * dpr, radius * dpr, core && warm ? "#ff963d" : color, energy);
+      }
       const diameter =
         (symbol ? 0.99 : core ? 0.53 : 0.55) * size * (1 - resolved) * flare +
         resolved * magnification * (0.17 + 1.06 * (((n >>> 9) % 61) / 60) ** 4);
-      star(k / 5, px, py, false, color, diameter, Math.min(1, alpha * intensity * flare), accent, range);
+      star(
+        k / 5,
+        px,
+        py,
+        false,
+        color,
+        diameter,
+        Math.min(1, alpha * intensity * flare),
+        accent,
+        range,
+        n,
+        flowing ? close * close : 0,
+      );
     }
     lights.paint(ctx, dpr);
     ctx.globalAlpha = 1;

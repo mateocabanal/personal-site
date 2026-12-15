@@ -20,6 +20,8 @@ export interface SpriteSurface {
 }
 export interface SceneSurface extends SpriteSurface {
   mark(mark: SceneMark): void;
+  // Diffuse light behind the glyphs, in the same device pixels as marks.
+  bloom?(x: number, y: number, radius: number, color: string, light: number): void;
   // Dense emitters can composite directly on the shared sub-cell lattice.
   samples?(paint: (image: ImageData, scaleX: number, scaleY: number) => void): void;
 }

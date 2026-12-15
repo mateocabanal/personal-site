@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { createGalaxyLayer, galaxyParticles } from "../backgrounds/galaxy.ts";
 import { drawArmDust } from "../backgrounds/galaxy-arm.ts";
 import { galaxyCamera, readingDepth } from "../backgrounds/galaxy-layout.ts";
-import { armAngle, galaxyProjector, galaxyView, rideArm, streamRadius } from "../backgrounds/galaxy-space.ts";
+import { starGlow } from "../backgrounds/galaxy-light.ts";
+import { armAngle, foregroundProjector, galaxyProjector, galaxyView, rideArm, streamRadius } from "../backgrounds/galaxy-space.ts";
 import { getPreset } from "../backgrounds/presets.ts";
 
 const layer = getPreset("galaxy").layers[0];
@@ -43,6 +44,9 @@ test("camera travel follows a curve and uses one focal length at every aspect ra
     assert.equal(a.scale, b.scale);
     assert.equal(b.scale, c.scale);
     assert.equal(c.pitch, Math.PI / 2);
+    assert.ok(Math.abs(a.focal - Math.max(.69 * width, .46 * height)) < 1e-9);
+    assert.ok(Math.abs(b.focal - Math.max(.715 * width, .535 * height)) < 1e-9);
+    assert.ok(Math.abs(c.focal - 1.15 * Math.max(.74 * width, .61 * height)) < 1e-9);
     // Equal steps in the image plane must project to equal pixel lengths.
     const project = galaxyProjector(c);
     const center = { ...project(0, 0, 0)! };
@@ -52,6 +56,58 @@ test("camera travel follows a curve and uses one focal length at every aspect ra
     const bend = (b.eyeX - a.eyeX) * (c.eyeY - a.eyeY) - (b.eyeY - a.eyeY) * (c.eyeX - a.eyeX);
     assert.ok(Math.abs(bend) > .01);
   }
+});
+
+test("closer stars cross the view faster and respond more to eye movement", () => {
+  for (const [width, height] of screens) {
+    function field(time: number, x = 0) {
+      const view = galaxyView(layer, width, height, 0, 1, { x, y: 0 });
+      return foregroundProjector(view, time, 1);
+    }
+    const start = field(0), later = field(1), shifted = field(0, 1);
+    // Align two stars on one ray at the start of the shot.
+    const near = [.52, .5, .45] as const;
+    const far = [.56, .5, .85] as const;
+    const x = start(...near)!.x;
+    assert.ok(Math.abs(start(...far)!.x - x) < 1e-8);
+    const fast = later(...near)!.x - x, slow = later(...far)!.x - x;
+    assert.ok(slow > 0 && fast > 3 * slow);
+    assert.ok(x - shifted(...near)!.x > 2.9 * (x - shifted(...far)!.x));
+    assert.equal(start(.5, .5, .30), undefined);
+    assert.ok(start(.5, .5, .2499)!.fade < .002);
+  }
+});
+
+test("star glows rise smoothly, linger on the fade and repeat on the scene clock", () => {
+  for (const [time, strength] of [[0, 0], [.45, .5], [.9, 1], [1.75, .5], [2.6, 0], [10, 0]]) {
+    for (const offset of [-15, 0, 15]) assert.ok(Math.abs(starGlow(0, time + offset) - strength) < 1e-8);
+  }
+  assert.equal(starGlow(2048 << 12, .9), 0);
+});
+
+test("a few moving stars glow at once and seeking restores their halos at either pixel ratio", () => {
+  const scene = createGalaxyLayer(layer);
+  const disk = scene.disk!;
+  disk.frame = () => ({ travel: 1 });
+  function sample(time: number, dpr: number, settings = layer) {
+    const halos: number[][] = [];
+    scene.draw({
+      globalAlpha: 1, clearRect() {}, mark() {}, drawImage() {},
+      bloom(x, y, radius, _color, light) {
+        if (radius / dpr > 26) halos.push([x / dpr, y / dpr, radius / dpr, light]);
+      },
+    }, settings, time, { width: 1280 * dpr, height: 800 * dpr, dpr });
+    return halos;
+  }
+  const before = sample(2, 1);
+  assert.ok(before.length > 0 && before.length < 12);
+  for (const [x, y] of before) {
+    assert.ok(disk.light.some((light, i) => light > 0 && disk.positions[2*i] === x && disk.positions[2*i+1] === y));
+  }
+  assert.notDeepEqual(sample(2.25, 1), before);
+  assert.deepEqual(sample(2, 2), before);
+  assert.deepEqual(sample(2, 1, { ...layer, twinkle: 0 }), []);
+  assert.deepEqual(sample(2, 1, { ...layer, twinkleRate: 0 }), []);
 });
 
 test("the dense core orbits in the wide shot and moves smoothly through the dive", () => {

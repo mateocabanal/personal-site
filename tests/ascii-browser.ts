@@ -5,6 +5,7 @@ import { BUILTINS, normalize, TYPES, type Preset } from "../backgrounds/presets.
 import { createRadianceRenderer } from "../backgrounds/radiance.ts";
 import { createVectorLayer } from "../backgrounds/vectors.ts";
 import { createWeatherLayer } from "../backgrounds/weather.ts";
+import { galaxyLook } from "../backgrounds/galaxy-layout.ts";
 import { mountASCII } from "../_includes/ascii/mount.ts";
 import type { ASCIIFrame } from "#ascii";
 
@@ -94,9 +95,14 @@ async function geometry(cpu: boolean) {
   } else {
     check(count(pixels()) > count(sharp), "GPU glow did not spread beyond the glyph");
   }
+  const before = host.childElementCount;
+  surface.bloom!(36, 28, 24, "#ff9900", .8);
+  const glow = host.firstElementChild as HTMLCanvasElement;
+  check(host.childElementCount === before + 1 && count(pixels(glow)) > 0, "Missing star light behind glyphs");
   surface.clearRect(0, 0, 73, 57);
   renderer.present();
   check(!count(pixels()), "Stale pixels after clear");
+  check(!count(pixels(glow)), "Star left a halo after moving");
   renderer.dispose();
   check(!host.childElementCount, "Disposed presenter left a canvas attached");
 
@@ -110,6 +116,24 @@ async function geometry(cpu: boolean) {
     check(canvas().dataset.renderer === "canvas2d" && count(pixels()), "Device loss erased the paused scene");
     active.destroy();
   }
+}
+
+function pointerMotion() {
+  const events = new AbortController();
+  const look = galaxyLook(events.signal);
+  const move = (pointerType: string) =>
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerType, clientX: innerWidth, clientY: 0 }));
+  move("touch");
+  check(look(1, false).x === 0, "Scrolling on touch moved the eye");
+  move("mouse");
+  const shifted = look(.1, false);
+  check(shifted.x > 0 && shifted.x < 1 && shifted.y === -shifted.x, "Camera failed to ease toward mouse");
+  check(look(0, false).x === shifted.x, "Paused viewpoint moved");
+  check(look(.1, true).x === 0, "Reduced motion retained the mouse offset");
+  window.dispatchEvent(new Event("blur"));
+  events.abort();
+  move("mouse");
+  check(look(1, false).x === 0, "Mouse handler survived scene disposal");
 }
 
 async function article(backend: string) {
@@ -160,6 +184,7 @@ async function article(backend: string) {
 }
 
 async function run(cpu: boolean) {
+  pointerMotion();
   const backend = cpu ? "canvas2d" : "webgpu";
   const results: Record<string, number> = {};
   for (const [name, preset] of Object.entries(BUILTINS)) {

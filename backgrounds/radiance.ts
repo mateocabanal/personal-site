@@ -33,6 +33,7 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
   const ctx = source.getContext("2d", { willReadFrequently: true })!;
   const classifier = new CellClassifier();
   let presenter = createAsciiCanvas(host),
+    bloom: CanvasRenderingContext2D | undefined,
     grid: Grid | undefined,
     atlas: GlyphAtlas | undefined;
   let last: Uint8Array<ArrayBuffer> | undefined,
@@ -45,6 +46,7 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
     presenter.dispose();
     gpu = false;
     presenter = createAsciiCanvas(host);
+    if (bloom) host.prepend(bloom.canvas);
     if (grid && atlas) {
       presenter.resize(grid, atlas);
       if (last) presenter.present(last, style);
@@ -67,6 +69,7 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
       presenter = next;
       gpu = true;
       host.replaceChildren(node);
+      if (bloom) host.prepend(bloom.canvas);
     } catch (error) {
       next?.dispose();
       console.warn("ASCII GPU presentation unavailable", error);
@@ -77,6 +80,10 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
       return;
     const previous = grid;
     grid = asciiGrid(metrics.width, metrics.height, metrics.dpr, style);
+    if (bloom) {
+      bloom.canvas.remove();
+      bloom = undefined;
+    }
     source.width = grid.columns * SAMPLES;
     source.height = grid.rows * SAMPLES;
     scaleX = SAMPLES / grid.cellWidth;
@@ -96,10 +103,31 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
   const surface: RadianceSurface = {
     globalAlpha: 1,
     clearRect() {
+      if (bloom && grid) bloom.clearRect(0, 0, grid.width, grid.height);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, source.width, source.height);
       ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
       surface.globalAlpha = 1;
+    },
+    bloom(x, y, radius, color, light) {
+      if (!grid || !style.glow || radius <= 0 || light <= 0) return;
+      // Large, soft halos need very little resolution. Allocate only for
+      // scenes that use them and keep the glyph atlas and its blur sharp.
+      if (!bloom) {
+        const canvas = canvasNode();
+        canvas.width = Math.ceil(grid.width / (4 * grid.dpr));
+        canvas.height = Math.ceil(grid.height / (4 * grid.dpr));
+        bloom = canvas.getContext("2d")!;
+        bloom.scale(canvas.width / grid.width, canvas.height / grid.height);
+        bloom.globalCompositeOperation = "lighter";
+        host.prepend(canvas);
+      }
+      const gradient = bloom.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(1, "transparent");
+      bloom.globalAlpha = Math.min(1, light * style.glow);
+      bloom.fillStyle = gradient;
+      bloom.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
     },
     samples(paint) {
       const image = ctx.getImageData(0, 0, source.width, source.height);
@@ -183,6 +211,7 @@ export function createRadianceRenderer(host: HTMLElement, options: Partial<Ascii
     dispose() {
       disposed = true;
       presenter.dispose();
+      bloom?.canvas.remove();
       source.width = source.height = 1;
     },
     style,

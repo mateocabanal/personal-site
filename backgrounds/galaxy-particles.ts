@@ -21,10 +21,10 @@ export function galaxyParticles(count = 25000, seed = 42) {
       kind = rnd();
     let x, y, z, r, light, accent;
     if (kind < 0.12) {
-      const radius = 0.012 + 0.119 * rnd() ** 1.8;
+      const radius = 0.014 + 0.139 * rnd() ** 1.8;
       x = normal() * radius;
       y = normal() * radius;
-      z = normal() * radius * 0.65;
+      z = normal() * radius * 0.94;
       light = 0.26 + 0.66 * rnd() ** 2;
       accent = rnd() < 0.075;
     } else if (kind < 0.83) {
@@ -40,7 +40,9 @@ export function galaxyParticles(count = 25000, seed = 42) {
       y = r * Math.sin(a);
       z = normal() * (0.008 + 0.013 * (1 - Math.min(1, r)));
       light = (0.12 + 0.62 * rnd() ** 2) * (0.55 + 0.65 * Math.exp(-1.8 * r)) * (arm % 2 ? 1 : 0.77);
-      light *= 0.85 + 0.23 * Math.sin(46 * r + arm) + 0.16 * Math.cos(95 * r - arm);
+      // Uneven knots of young stars travel together along each arm.
+      const knot = Math.sin(46 * r + arm) + 0.65 * Math.cos(95 * r - arm + 6 * scatter);
+      light *= 0.35 + 0.25 * (1.25 + knot) ** 2;
       accent = rnd() < (arm % 2 === 1 ? 0.67 : 0.36) * (r > 0.18 ? 1 : 0.25);
     } else {
       r = rnd() ** 0.68 * 1.12;

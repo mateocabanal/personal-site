@@ -24,6 +24,25 @@ export function armDust(count: number, random: () => number, normal: () => numbe
 type Project = ReturnType<typeof galaxyProjector>;
 type Paint = (dust: boolean, color: string, x: number, y: number, size: number, alpha: number, range: number) => void;
 
+function dustPoint(project: Project, dust: Float32Array, i: number, r: number, time: number, thin: boolean, arch: boolean) {
+  const lane = dust[i + 3];
+  const wave = lane * 2.4 + 102 * (r - .68) + .13 * time;
+  let angle = armAngle(rideArm, r) + dust[i + 1], z = dust[i + 2];
+  if (arch) {
+    // Three filaments twist around each other above the eye.
+    const curl = 183 * (r - .68) + time * .24 + lane * 2.1;
+    angle += -.004 + .006 * Math.cos(curl);
+    z = z * 5 + .0048 + .0016 * Math.sin(curl) + .0014 * Math.sin(wave);
+  } else if (thin) {
+    angle += lane * .004 + .002 * Math.cos(wave);
+    z += .00052 * Math.sin(wave);
+  } else {
+    angle += lane * .010 + .004 * Math.cos(wave);
+    z += lane * .0018 + .0014 * Math.sin(wave);
+  }
+  return project(r * Math.cos(angle), r * Math.sin(angle), z);
+}
+
 export function drawArmDust(dust: Float32Array, time: number, project: Project, paint: Paint,
   w: number, h: number, dpr: number, colors: string[][], detail: number, close = detail) {
   const haloStart = 5 * Math.ceil(dust.length * thinFraction / 5);
@@ -32,16 +51,15 @@ export function drawArmDust(dust: Float32Array, time: number, project: Project, 
     const { start, span } = thin ? midplane : halo;
     const r = streamRadius(dust[i], time, start, span);
     const lane = dust[i + 3], light = dust[i + 4];
-    const wave = lane * 2.4 + 102 * (r - .68) + .13 * time;
-    const offset = thin ? lane * .004 + .002 * Math.cos(wave) : lane * .010 + .004 * Math.cos(wave);
-    const angle = armAngle(rideArm, r) + dust[i + 1] + offset;
-    const z = dust[i + 2] + (thin ? .00052 * Math.sin(wave) : lane * .0018 + .0014 * Math.sin(wave));
-    const p = project(r * Math.cos(angle), r * Math.sin(angle), z);
+    const arch = thin && lane <= -4;
+    const p = dustPoint(project, dust, i, r, time, thin, arch);
     if (!p || p.x < -36 || p.x > w + 36 || p.y < -36 || p.y > h + 36) continue;
     const fade = Math.min(1, (p.range - nearPlane) / .004, (r - start) / .008, (start + span - r) / .008);
-    const size = Math.max(.58, Math.min(7, (thin ? .012 + light * .021 : .026 + light * .037) / p.range));
+    const diameter = arch ? .009 + light * .026 : thin ? .012 + light * .021 : .026 + light * .037;
+    const size = Math.max(.58, Math.min(7, diameter / p.range));
     const color = colors[lane & 1][light > .77 ? 2 : 1];
-    const fog = 1 / (1 + (p.range / (thin ? .027 : .13 + .55 * (1 - close))) ** 2);
+    const reach = arch ? .052 : thin ? .027 : .13 + .55 * (1 - close);
+    const fog = 1 / (1 + (p.range / reach) ** 2);
     const glow = (thin ? close : detail) * fade * fog * (.22 + .68 * light);
     if (glow < 1 / 255) continue;
     const { x, y, range } = p;
@@ -51,8 +69,7 @@ export function drawArmDust(dust: Float32Array, time: number, project: Project, 
     if (thin && range < .025 && light > .28) {
       const prev = streamRadius(dust[i], time - .035, start, span);
       if (prev < r) continue;
-      const a = armAngle(rideArm, prev) + dust[i + 1] + offset;
-      const tail = project(prev * Math.cos(a), prev * Math.sin(a), z);
+      const tail = dustPoint(project, dust, i, prev, time - .035, thin, arch);
       if (!tail) continue;
       const dx = tail.x - x, dy = tail.y - y;
       const strength = glow * Math.min(1, (.025 - range) * 100, (dx * dx + dy * dy) / 36);

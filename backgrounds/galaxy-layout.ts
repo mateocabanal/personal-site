@@ -3,6 +3,7 @@ export const galaxyStyle = { cellWidth: 5, cellHeight: 8, exposure: 1.44, edgeSt
 type Box = Pick<DOMRect, "top" | "bottom" | "right">;
 export interface GalaxyFrame {
   travel: number;
+  look?: { x: number; y: number };
 }
 
 // Measure the visible transcript in horizontal bands. Farthest line ends
@@ -53,6 +54,28 @@ export function galaxyCamera() {
       velocity = (velocity - rate * step) * decay;
     }
     return { travel: value };
+  };
+}
+
+// Move the eye on the scene clock. Input never requests a draw by itself,
+// so a paused or reduced-motion view stays still.
+export function galaxyLook(signal: AbortSignal) {
+  let x = 0, y = 0, targetX = 0, targetY = 0;
+  function center() {
+    targetX = targetY = 0;
+  }
+  window.addEventListener("pointermove", event => {
+    if (event.pointerType !== "mouse") return;
+    targetX = 2 * event.clientX / window.innerWidth - 1;
+    targetY = 2 * event.clientY / window.innerHeight - 1;
+  }, { signal, passive: true });
+  document.documentElement.addEventListener("pointerleave", center, { signal });
+  window.addEventListener("blur", center, { signal });
+  return (elapsed: number, reduced: boolean) => {
+    const blend = 1 - Math.exp(-4 * Math.max(0, elapsed));
+    x = reduced ? 0 : x + (targetX - x) * blend;
+    y = reduced ? 0 : y + (targetY - y) * blend;
+    return { x, y };
   };
 }
 
@@ -120,8 +143,10 @@ export function followTerminal(shell: HTMLElement, redraw: () => void) {
       if (target === undefined || Math.abs(next - target) > .015 || next === 0 || next === 1) target = next;
       dirty = false;
     }
-    const view = camera(target, time - last, reduced.matches);
+    const elapsed = time - last;
     last = time;
+    const view = camera(target, elapsed, reduced.matches);
+    view.look = look(elapsed, reduced.matches);
     return view;
   }
   function invalidate() {
@@ -134,6 +159,7 @@ export function followTerminal(shell: HTMLElement, redraw: () => void) {
   }
   const events = new AbortController();
   const { signal } = events;
+  const look = galaxyLook(signal);
   window.addEventListener("scroll", invalidate, { signal });
   window.addEventListener("resize", () => { target = undefined; reflow(); }, { signal });
   input.addEventListener("input", invalidate, { signal });
