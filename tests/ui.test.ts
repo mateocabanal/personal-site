@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { Page } from "@lumeland/core/file.ts";
 import { buildWorkers, typeLibraries } from "../_plugins/writer-compiler.ts";
+import { example } from "../shell/writer/example.ts";
 import { compiler } from "../shell/writer/compiler/service.ts";
 import { clientSource } from "../shell/writer/compiler/client-source.ts";
 import type { Source } from "../shell/writer/compiler/model.ts";
@@ -140,4 +141,68 @@ test("a missing client boundary is reported instead of emitting a dead callback"
   const [bad] = await render([{ name: "demo.mdx", text:
     'import { Button } from "#ui"\n\n<Button onClick={() => {}}>step</Button>' }]);
   assert.match(bad.error!, /use client/);
+});
+
+test("Writer supports #ascii completions and checks frame and mark types", () => {
+  const active = "scene.mdx";
+  const read = (text: string, pos?: number) => check({ active, files: [{ name: active, text }], id: 1, pos });
+  const prefix = 'import { ASCII } from "#ascii"\n\nexport const Scene = () => <ASCII ';
+  const text = prefix + 'draw={({surface}) => surface.mark({x: 0})} />';
+  const props = read(text, prefix.length).items!.map(item => item.label);
+  for (const prop of ["draw", "animate", "height", "ascii", "label"]) assert.ok(props.includes(prop), prop);
+  const methods = read(text, text.indexOf(".mark") + 1).items!.map(item => item.label);
+  for (const method of ["mark", "path", "drawImage"]) assert.ok(methods.includes(method), method);
+  assert.match(read(text).result!.problems[0].message, /missing.*width/);
+});
+
+test("ASCII runs only in the browser, with independent MDX and TSX bindings", async () => {
+  const [demo] = await render(example("ascii"));
+  assert.equal(demo.error, undefined);
+  assert.match(demo.html, /data-ui-root="mdx:Demo"/);
+  assert.match(demo.html, /data-ui-bind="0-ASCII"/);
+  assert.doesNotMatch(demo.html, /draw|#92e9ac|data-ui-props/);
+  assert.ok(demo.client);
+
+  const component = `import { ASCII as Stage } from "#ascii"
+export const Scene = () => <Stage label="clock" draw={() => { throw Error("server draw") }} />`;
+  const [block] = await render([
+    { name: "post.mdx", text: 'import { Scene as Copy } from "./scene.tsx"\n' + component +
+      '\n\n<div><Copy/><Scene/><Scene/></div>' },
+    { name: "scene.tsx", text: component },
+  ]);
+  assert.equal(block.error, undefined);
+  assert.equal(block.html.match(/data-ui-root="mdx:Scene"/g)?.length, 2);
+  assert.match(block.html, /data-ui-root="scene.tsx:Scene"/);
+  assert.equal(block.html.match(/aria-label="clock"/g)?.length, 3);
+  assert.ok(block.client);
+  const [standalone] = await render([{ name: "alone.tsx", text: component.replace("export const Scene =", "export default") }]);
+  assert.equal(standalone.error, undefined);
+  assert.match(standalone.html, /data-ui-root="alone.tsx:default"/);
+  assert.ok(standalone.client);
+});
+
+test("ASCII shares its client boundary with UI controls and leaves unrelated exports static", async () => {
+  const text = `import { ASCII } from "#ascii"
+import { Button } from "#ui"
+
+export function Diagram() {
+  "use client"
+  let redraw = () => {}
+  return <div><Button onClick={() => redraw()}>update</Button><ASCII draw={frame => { redraw = frame.redraw }}/></div>
+}
+
+export const Text = () => <div>ASCII</div>
+
+<Diagram />
+
+<Text />`;
+  const [demo, plain] = await render([{ name: "demo.mdx", text }]);
+  assert.equal(demo.error, undefined);
+  assert.match(demo.html, /data-ui-bind="1-ASCII"/);
+  assert.equal(demo.html.match(/data-ui-root=/g)?.length, 1);
+  assert.ok(demo.client);
+  assert.equal(plain.client, undefined);
+  assert.equal(plain.html, "<div>ASCII</div>");
+  const [bad] = await render([{ name: "bad.mdx", text: 'import { ASCII } from "#ascii"\n\n<ASCII draw={() => {}} />' }]);
+  assert.match(bad.error!, /exported MDX or TSX component/);
 });

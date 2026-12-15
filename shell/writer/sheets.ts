@@ -108,7 +108,7 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
       date.value = new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       title.oninput = () => { name.placeholder = slug(title.value) + ".md"; };
     },
-    menu(command: (name: string) => void) {
+    menu(command: (name: string, arg?: string) => void) {
       show("writer", `<div class="palette">
         <button data-action="post">New post</button><button data-action="new">New buffer</button>
         <button data-action="buffers">Buffers</button><button data-action="example">MDX example</button>
@@ -117,11 +117,11 @@ export function sheets(dialog: HTMLDialogElement, focus: () => void) {
         <button data-action="format">Format</button><button data-action="outline">Outline</button>
         <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
         <button data-action="bdelete">Close buffer</button><button data-action="bnext">Next buffer</button>
-        <button data-action="colorscheme">Syntax colors</button>
+        <button data-action="example" data-arg="ascii">ASCII example</button><button data-action="colorscheme">Syntax colors</button>
         <button data-action="help">Key reference</button><button data-action="quit">Quit</button>
       </div>`);
       for (const button of dialog.querySelectorAll<HTMLButtonElement>("[data-action]")) {
-        button.onclick = () => { close(); command(button.dataset.action!); };
+        button.onclick = () => { close(); command(button.dataset.action!, button.dataset.arg); };
       }
     },
     colorscheme(select: (name: Scheme) => void) {

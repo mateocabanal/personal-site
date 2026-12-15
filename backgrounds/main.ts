@@ -60,10 +60,10 @@ function mount(host: HTMLElement) {
     // Tide mounts synchronously. Load additional renderers only when a
     // selected scene actually uses them, including mixed, saved presets.
     const options: RendererOptions = { createWeatherLayer: createTideLayer };
-    if (scene.layers.some(l => l.type !== "tide" && WEATHER_TYPES.includes(l.type))) {
+    if (scene.layers.some(l => l.enabled && l.type !== "tide" && WEATHER_TYPES.includes(l.type))) {
       options.createWeatherLayer = (await import("./weather.ts")).createWeatherLayer;
     }
-    if (scene.layers.some(l => l.type !== "particles" && !WEATHER_TYPES.includes(l.type))) {
+    if (scene.layers.some(l => l.enabled && l.type !== "particles" && !WEATHER_TYPES.includes(l.type))) {
       options.createVectorLayer = (await import("./vectors.ts")).createVectorLayer;
     }
     const layout = name === "galaxy" ? await import("./galaxy-layout.ts") : undefined;

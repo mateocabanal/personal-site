@@ -11,7 +11,7 @@ export default function writer() {
   const editor = (site: Site) => site.process([".js"], async pages => {
     const entry = pages.find(page => page.outputPath === "/shell/commands/writer.js");
     if (!entry) return;
-    const { compiler, renderer } = await buildWorkers(site.src("shell/writer/compiler"));
+    const { compiler, renderer, dependencies } = await buildWorkers(site.src("shell/writer/compiler"));
     worker = { url: "/shell/commands/" + basename(compiler.path), text: compiler.text };
     const { outputFiles, metafile } = await build({
       entryPoints: [site.src("shell/commands/writer.ts")],
@@ -31,9 +31,9 @@ export default function writer() {
       .filter(path => /^(shell\/(writer|effects)|backgrounds)\//.test(path)).map(path => "/" + path)
       .concat("/shell/writer/compiler/worker.ts", "/shell/writer/compiler/render.ts",
         "/shell/writer/compiler/service.ts", "/shell/writer/compiler/mdx.ts",
-        "/shell/writer/compiler/modules.ts", "/shell/writer/compiler/inline-hooks.ts", "/hooks.ts",
+        "/shell/writer/compiler/inline-hooks.ts",
         "/shell/writer/compiler/client-source.ts", "/_includes/styles/actions.css", "/_includes/styles/ui.css",
-        ...["index.ts", "client.ts", "controls.tsx", "fields.tsx", "bindings.ts"].map(name => "/_includes/ui/" + name));
+        ...dependencies.map(path => "/" + path));
     for (const file of outputFiles) {
       const name = basename(file.path);
       const page = name === "writer.js" ? entry : await site.getOrCreatePage("/shell/commands/" + name);

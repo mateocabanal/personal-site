@@ -44,17 +44,13 @@ function crystal(layer: Layer, rows: string[], unit: number) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = (rows.length+4)*unit;
   const ctx = canvas.getContext("2d")!;
-  for (const pad of [2, 1, 0]) {
-    const side = (1+2*pad)*unit;
-    rows.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        if (row[x] === " ") continue;
-        ctx.fillStyle = pad || row[x] === "+" ? layer.glow : layer.color;
-        ctx.globalAlpha = pad === 2 ? layer.bloom*.018 : pad ? layer.halo*.073 : 1;
-        ctx.fillRect((x+2-pad)*unit, (y+2-pad)*unit, side, side);
-      }
-    });
-  }
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] === " ") continue;
+      ctx.fillStyle = row[x] === "+" ? layer.glow : layer.color;
+      ctx.fillRect((x+2)*unit, (y+2)*unit, unit, unit);
+    }
+  });
   return canvas;
 }
 

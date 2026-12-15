@@ -1,8 +1,33 @@
 import { documentFile, newPost } from "./files.ts";
 
-export function example() {
+export function example(kind = "") {
   const today = new Date();
   const date = new Date(+today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (kind === "ascii") {
+    return [documentFile("blog/ascii.mdx", newPost("ASCII motion", date, "Drawing a rotating square in MDX.") +
+      `import { ASCII } from "#ascii"
+
+export function Demo() {
+  function draw({ surface, width, height, time }) {
+    surface.mark({
+      x: width / 2,
+      y: height / 2,
+      width: 100,
+      height: 100,
+      angle: time,
+      color: "#92e9ac",
+      light: 1
+    })
+  }
+
+  return <ASCII height={300} animate label="Rotating green square" draw={draw} />
+}
+
+Select Run to start the animation. Try changing the width or color above.
+
+<Demo />
+`)];
+  }
   return [
     documentFile("blog/cache.mdx", newPost("Cache lines", date, "How many lines does a buffer occupy?") +
       `import CacheLine from "../_includes/components/CacheLine.tsx"

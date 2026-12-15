@@ -4,9 +4,9 @@ import { currentName, getPreset, names } from "../backgrounds/presets.ts";
 import { rainGlyph } from "../backgrounds/rain-glyphs.ts";
 import { createWeatherLayer, WEATHER_TYPES } from "../backgrounds/weather.ts";
 import type { Scene } from "../backgrounds/scene.ts";
-import type { SpriteSurface } from "../backgrounds/types.ts";
+import type { SceneSurface } from "../backgrounds/types.ts";
 
-// Record the sprite calls shared by Canvas2D and WebGPU without a browser.
+// Record the geometry and mask colors feeding both presenters.
 const colors = new WeakMap<HTMLCanvasElement, Set<string>>();
 before(() => {
   Object.assign(globalThis, {
@@ -33,9 +33,14 @@ function renderer(name: string, index?: number, scene?: Scene) {
   const effect = createWeatherLayer(layer);
   const draw = (time: number, dpr = 1) => {
     const marks: { x: number; y: number; width: number; height: number; palette: Set<string>; alpha: number }[] = [];
-    const surface: SpriteSurface = {
+    const surface: SceneSurface = {
       globalAlpha: 1,
       clearRect() {},
+      mark({x, y, width, height, color, light}) {
+        assert.ok(light >= 0 && light <= 1);
+        assert.ok(Number.isFinite(x+y) && width > 0 && height > 0);
+        marks.push({ x:x-width/2, y:y-height/2, width, height, palette:new Set([color]), alpha:light });
+      },
       drawImage(sprite, x, y, width=sprite.width, height=sprite.height) {
         assert.ok(this.globalAlpha >= 0 && this.globalAlpha <= 1);
         assert.ok(Number.isFinite(x) && Number.isFinite(y));
@@ -106,6 +111,27 @@ test("Tide keeps a fixed horizontal grid and moves only near the bottom", () => 
   assert.ok(next.every((p, i) => p.y > 844 * .6 && p.x === first[i].x));
   assert.ok(next.some((p, i) => Math.abs(p.y - first[i].y) > 1));
   assert.deepEqual(draw(0), first);
+});
+
+test("Tide emits one centered mark per facet with the same positions and light at 2x", () => {
+  const glint = { light: 0, lit: -Infinity, time: 0 };
+  const sky: Scene = { weather: [], stars: [[800,325]], glints: [glint] };
+  const draw = renderer("tide", undefined, sky);
+  const layer = getPreset("tide").layers.find(l => l.type === "tide")!;
+  for (const light of [0,.75]) {
+    glint.light = light;
+    const a = draw(3, 1), b = draw(3, 2);
+    assert.equal(a.length, b.length);
+    assert.ok(a.length > 1000);
+    for (const [i, point] of a.entries()) {
+      assert.deepEqual(point.palette, new Set([layer.color]));
+      assert.equal(b[i].alpha, point.alpha);
+      for (const k of ["x", "y", "width", "height"] as const) {
+        assert.ok(Math.abs(b[i][k] - 2*point[k]) < 1e-8);
+      }
+    }
+    assert.equal(a.some(mark => mark.width > mark.height), light > 0);
+  }
 });
 
 test("Tide reflects a moving star only on nearby water without adding or shifting dots", () => {

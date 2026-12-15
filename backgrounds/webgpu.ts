@@ -104,6 +104,9 @@ export function createGPUSurface(canvas: HTMLCanvasElement,state: GPUState,onFai
   const atlasSize=Math.min(2048,device.limits.maxTextureDimension2D);
   const pages: AtlasPage[]=[];
   let sprites=new WeakMap<HTMLCanvasElement,AtlasRegion>(),data=new Float32Array(4096*9),buffer: GPUBuffer|null=null,bufferBytes=0;
+  // Dimensions are stable throughout a frame. Most sprites in a row share
+  // an atlas region, so avoid DOM reads and lookups for every water dot.
+  let scaleX=0,scaleY=0,previous: HTMLCanvasElement|undefined,previousRegion: AtlasRegion;
   let count=0,batches: {page:AtlasPage;start:number;count:number}[]=[],failure: unknown=null,disposed=false;
   const fail=()=>{if(!disposed)onFailure()};
   state.listeners.add(fail);
@@ -148,6 +151,8 @@ export function createGPUSurface(canvas: HTMLCanvasElement,state: GPUState,onFai
     globalAlpha:1,
     clearRect(){
       count=0;batches=[];failure=null;surface.globalAlpha=1;
+      scaleX=2/canvas.width;
+      scaleY=2/canvas.height;
     },
     drawImage(sprite: HTMLCanvasElement,x: number,y: number,w=sprite.width,h=sprite.height,dx?: number,dy?: number,dw?: number,dh?: number){
       if(failure||disposed)return;
@@ -155,10 +160,14 @@ export function createGPUSurface(canvas: HTMLCanvasElement,state: GPUState,onFai
         const opacity=surface.globalAlpha;
         if(opacity<=0||w<=0||h<=0)return;
         if(count>=131072)throw Error("WebGPU instance budget exceeded");
-        const r=region(sprite);
+        if(sprite!==previous){
+          previousRegion=region(sprite);
+          previous=sprite;
+        }
+        const r=previousRegion;
         if((count+1)*9>data.length){const next=new Float32Array(data.length*2);next.set(data);data=next}
-        const i=count*9, cw=canvas.width,ch=canvas.height;
-        data[i]=2*(dx??x)/cw-1;data[i+1]=1-2*(dy??y)/ch;data[i+2]=2*(dw??w)/cw;data[i+3]=-2*(dh??h)/ch;
+        const i=count*9;
+        data[i]=(dx??x)*scaleX-1;data[i+1]=1-(dy??y)*scaleY;data[i+2]=(dw??w)*scaleX;data[i+3]=-(dh??h)*scaleY;
         // Match Canvas2D's nine-argument drawImage for a cell in a glyph strip.
         if(dx!==undefined){
           data[i+4]=r.u+x/atlasSize;data[i+5]=r.v+y/atlasSize;data[i+6]=w/atlasSize;data[i+7]=h/atlasSize;
@@ -167,7 +176,7 @@ export function createGPUSurface(canvas: HTMLCanvasElement,state: GPUState,onFai
         }
         data[i+8]=opacity;
         // Preserve painter order across atlas pages. Usually this is one draw.
-        const last=batches.at(-1);
+        const last=batches[batches.length-1];
         if(last&&last.page===r.page)last.count++;
         else batches.push({page:r.page,start:count,count:1});
         count++;
@@ -200,6 +209,7 @@ export function createGPUSurface(canvas: HTMLCanvasElement,state: GPUState,onFai
     dispose(){
       if(disposed)return;
       disposed=true;state.listeners.delete(fail);
+      previous=undefined;
       context.unconfigure();
       buffer?.destroy();
       for(const page of pages)page.texture.destroy();

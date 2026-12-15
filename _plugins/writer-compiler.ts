@@ -20,6 +20,8 @@ export function typeLibraries() {
   }
   include("es2022.full");
   libs["/hooks.ts"] = read(resolve("#hooks"));
+  libs["/ascii/index.ts"] = read(resolve("#ascii"));
+  libs["/backgrounds/surface.ts"] = read(join(dirname(resolve("#hooks")), "backgrounds/surface.ts"));
   const ui = dirname(resolve("#ui"));
   for (const file of readdirSync(ui).filter(name => /\.tsx?$/.test(name))) {
     libs["/ui/" + file] = read(join(ui, file));
@@ -38,9 +40,11 @@ export async function buildWorkers(root: string) {
   const [compiler, client] = await Promise.all([
     build({ ...options, entryPoints: [join(root, "worker.ts")],
       define: { __writerLibs: JSON.stringify(typeLibraries()) } }),
-    build({ ...options, entryPoints: [join(root, "modules.ts")], globalName: "writerClient" }),
+    build({ ...options, entryPoints: [join(root, "modules.ts")], metafile: true, globalName: "writerClient" }),
   ]);
   const renderer = await build({ ...options, entryPoints: [join(root, "render.ts")],
     define: { __writerClient: JSON.stringify(client.outputFiles[0].text) } });
-  return { compiler: compiler.outputFiles[0], renderer: renderer.outputFiles[0].text };
+  const dependencies = Object.keys(client.metafile.inputs).filter(path => !path.startsWith("node_modules/"));
+  dependencies.push("backgrounds/surface.ts");
+  return { compiler: compiler.outputFiles[0], renderer: renderer.outputFiles[0].text, dependencies };
 }

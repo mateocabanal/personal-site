@@ -214,7 +214,7 @@ The current paragraph shows both source and output. Move off the paragraph
 to read it, or return with the cursor to edit it. A default TSX component uses
 props from the first matching MDX import when available, otherwise it renders
 with empty props. Inline messages report syntax, type and rendering errors.
-The preview resolves `#ui`, `#hooks` and relative TypeScript imports within the open project.
+The preview resolves `#ascii`, `#ui`, `#hooks` and relative TypeScript imports within the open project.
 The full Lume build supplies site data, plugins and any external packages.
 
 The compiler loads in a worker when you open MDX, TypeScript or TSX.
@@ -227,6 +227,34 @@ labels and loads KaTeX on demand for equations.
 Use `:export` to preserve imports. Review the source before extracting the
 ZIP into your local site, then run `bun run serve` to check the draft.
 Remove `draft: true` when ready to publish.
+
+### ASCII in MDX
+
+Open `writer`, choose **Menu → ASCII example** or type `:example ascii`, then
+select **Run**. To use the same renderer in a post, put this in a `.mdx` file.
+
+```mdx
+import { ASCII } from "#ascii"
+
+export function Demo() {
+  function draw({ surface, width, height, time }) {
+    surface.mark({
+      x: width / 2, y: height / 2,
+      width: 100, height: 100,
+      angle: time, color: "#92e9ac", light: 1
+    })
+  }
+
+  return <ASCII height={300} animate label="Rotating green square" draw={draw} />
+}
+
+<Demo />
+```
+
+The compiler mounts the enclosing exported component. It can also live in a
+`.tsx` file. Each instance has its own canvas and clock. Omit `animate` for
+a static illustration. See the [drawing API](_docs/ascii-renderer.md#article-demos)
+for paths, canvas images, style options and manual redraws.
 
 ### Article controls
 
@@ -674,21 +702,24 @@ effects and the galaxy load on demand.
 | `backgrounds/scene.ts` | Live positions and lighting shared with the prompt |
 | `backgrounds/presets.ts` | Built-in scenes, layer schema and validation |
 | `backgrounds/library.ts` | Published custom presets and default |
-| `backgrounds/engine.ts` | Multi-layer renderer and compositing |
-| `backgrounds/vectors.ts` and `backgrounds/patterns.ts` | On-demand SVG procedural effects |
+| `backgrounds/engine.ts` | Scene lifetime, keyframes and layer order |
+| `backgrounds/radiance.ts` | Shared geometry and light buffer |
+| `backgrounds/ascii.ts` | Font atlas, brightness and edge classification |
+| `backgrounds/ascii-canvas.ts` | Canvas2D atlas masks, tint and glow |
+| `backgrounds/ascii-gpu.ts` | WebGPU glyph rendering and Gaussian glow |
+| `backgrounds/vectors.ts` and `backgrounds/patterns.ts` | On-demand procedural path geometry |
 | `backgrounds/weather.ts` | Matrix columns, saved ASCII streams and glass effects |
 | `backgrounds/fronts.ts` | Weather cycle, intensity and ice rebounds |
 | `backgrounds/rain.ts` | Falling drops, banner impacts and puddle ripples |
-| `backgrounds/rain-glyphs.ts` | Pixel alphabets for rain, hail and sleet |
+| `backgrounds/rain-glyphs.ts` | Prompt sprites for rain, hail and sleet |
 | `backgrounds/snow.ts` | Drifting crystals and powder on the banner during snowfall |
 | `backgrounds/galaxy.ts` | 3D ASCII Milky Way |
 | `backgrounds/galaxy-layout.ts` | Visible terminal output and camera easing |
 | `backgrounds/galaxy-space.ts` | Spiral path, camera orientation and 3D projection |
 | `backgrounds/galaxy-arm.ts` | Fine strands of stars inside the spiral arm |
-| `backgrounds/pixels.ts` | Tide and Embers pixel sprites |
+| `backgrounds/pixels.ts` | Tide facets and Ember masks |
 | `backgrounds/tide.ts` | Wave heights, reflected starlight and ripples from the command line |
 | `shell/effects/` | Typing, deletion, history recall and the idle cat |
-| `backgrounds/webgpu.ts` | Lazy WebGPU sprite batching |
 | `backgrounds/types.ts` | Shared renderer interfaces |
 
 Use `bg` or `bg list` to list presets, `bg <preset>` to switch,
@@ -701,7 +732,8 @@ letters splash into the waves and send ripples through the surrounding dots.
 History brings them back from nearby stars or, when none are in reach,
 from the water. Terrain traces nearby mesh edges and Galaxy sends letters
 along the disk's tilt to a moving star. Rain follows the wind and Matrix
-uses the live columns. Rain and Embers reuse the background sprites.
+uses the live columns. Prompt animations can borrow a rain or ember sprite
+from the particle they touch.
 
 Up and Down keep a shared command prefix in place and draw the changed
 letters back into the prompt. The text is immediately editable. Freshly
@@ -730,8 +762,8 @@ out from the cursor.
 `bg matrix` leaves the characters in place as the light passes between rows.
 Rain and Matrix both use fewer particles in portrait layouts.
 `bg galaxy` keeps the terminal steady while the camera follows a spiral
-arm. The bright inner stars orbit faster than the outer disk. Each ASCII
-glyph moves with its star. As lines fill the screen, the camera dives
+arm. The bright inner stars orbit faster than the outer disk. Nearby stars
+can share a cell. As lines fill the screen, the camera dives
 between the stars and skims the bright filaments inside the arm. Pixel trails sweep
 under the camera from the lower left and recede around the bend on the
 right. The preset stays at full brightness throughout. Run `clear` to
@@ -754,16 +786,26 @@ in `backgrounds/presets.ts`. Presets are normalized to version 1, at most
 12 layers, with bounded numeric fields and validated colors. Previously
 saved browser presets remain selectable.
 
-Weather and galaxy layers use cached sprites and prefer WebGPU where
-available. Canvas2D provides immediate drawing and fallback; geometric
-effects use SVG. Rain uses 3×5 and 5×7 bitmap glyphs on black. Each drop
-keeps the wind direction it encountered at the start of its fall.
-The galaxy has 25,000 seeded stars and rotating,
-reactive spiral arms in green and lavender. Reduced-motion preferences
-pause animation, increased contrast hides the background, and hidden tabs
-suspend animation. The terminal keeps its usual phosphor color for reading.
+Every live background uses the [ASCII renderer](_docs/ascii-renderer.md).
+Each layer contributes marks, paths or masks to one scene. A 3×3 sample
+grid per cell captures the combined light and color. The classifier uses
+stroke direction for coherent edges and measured font coverage for shading.
+Canvas2D and WebGPU share one pixel-aligned glyph atlas. Glow is applied
+separately to preserve the edges of the letters.
 
-The initial `startup.js` contains Tide, the font preference and the prompt loader. WebGPU loads separately on supported browsers. The vector renderer, other weather effects, terminal session and utilities load on demand. The build parses the minified JavaScript and checks an 18 KiB gzip budget for startup including WebGPU.
+Rain keeps the wind direction each drop encountered at the start of its fall.
+The galaxy has 25,000 seeded stars and rotating, reactive spiral arms in
+green and lavender. Reduced motion pauses animation, increased contrast
+hides the background, and hidden tabs suspend animation. The terminal keeps
+its usual phosphor color for reading.
+
+The production `startup.js` bundles Tide, the ASCII renderer, the font
+preference and the prompt loader in one request. The preloaded font has
+priority. Empty scenes such as `bg off` require no rendering surfaces.
+A visible scene starts on Canvas2D and switches to WebGPU when available.
+Additional procedural paths, other weather effects, the terminal session
+and utilities load on demand. The build parses the minified JavaScript and
+checks an 18 KiB gzip budget for startup including WebGPU.
 
 ## Display styling
 

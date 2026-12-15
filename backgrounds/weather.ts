@@ -1,8 +1,8 @@
 import type { Layer } from "./presets.ts";
-import type { SpriteSurface, Metrics, WeatherLayer } from "./types.ts";
+import type { SceneSurface, Metrics, WeatherLayer } from "./types.ts";
 interface RainParticle { key:number; phase:number; x:number; slant:number; }
-// Cached ASCII glyphs. Weather runs on Canvas2D, with no per-frame SVG or blur.
-// A cell is always a character, rather than a stroke of a larger glyph.
+// Streams keep their clock and prompt contacts. Each clock modulates
+// intensity and size, leaving glyph selection to the shared classifier.
 import { createSnowLayer } from "./snow.ts";
 import { createRainLayer, rainWindAtSpawn } from "./rain.ts";
 export { rainWindAtSpawn };
@@ -53,10 +53,6 @@ export function rainTrajectory(l: Layer,p: RainParticle,time: number,pitchY: num
   const cellX=(j: number)=>start+(local-j)*pitchY*slant;
   return {epoch,spawnTime,slant,row:local,headY:top+local*pitchY,cellX};
 }
-export function rainTailBlur(maxBlur: number,band: number,dpr=1){
-  return Math.max(0,maxBlur)*dpr*[.10,.25,.45,.70,1][clamp(band,0,4)];
-}
-
 // Seed particle locations, sizes, velocities and per-cell clocks once.
 function seeds(l: Layer){
   const seed=Math.floor(l.phase*1000)*71;
@@ -67,54 +63,7 @@ function seeds(l: Layer){
       clocks:Array.from({length:49},(_,j)=>cellClock(key,j))};
   });
 }
-function spriteCanvas(size: number, count=1){
-  const canvas=document.createElement("canvas");
-  canvas.width=size*count;canvas.height=size;
-  return canvas;
-}
-function makeSprite(chars: string,size: number,weight: number,color: string,glow: string,blur: number,halo: number,bloom: number,haloBlur: number,crisp: boolean,bloomRadius: number|null){
-  const padding=crisp?2:Math.ceil(3*Math.max(blur,haloBlur*.5,bloomRadius??0,1)+2);
-  const side=Math.ceil(size*1.35)+padding*2;
-  const raw=spriteCanvas(side,chars.length),ctx=raw.getContext("2d")!;
-  // Rasterize very small glass characters at higher resolution before
-  // downsampling. This preserves their coverage instead of relying on
-  // a browser to hint a one- or two-pixel font directly.
-  const scale=bloomRadius!==null&&size<6?Math.ceil(8/size):1;
-  const source=scale===1?raw:spriteCanvas(side*scale,chars.length);
-  const glyph=scale===1?ctx:source.getContext("2d")!;
-  glyph.scale(scale,scale);
-  glyph.font=weight+" "+size+"px monospace";
-  glyph.textAlign="center";glyph.textBaseline="alphabetic";
-  glyph.fillStyle=color;
-  for(let i=0;i<chars.length;i++){
-    const m=glyph.measureText(chars[i]);
-    glyph.fillText(chars[i],(i+.5)*side,side/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
-  }
-  if(scale>1){ctx.imageSmoothingQuality="high";ctx.drawImage(source,0,0,raw.width,side)}
-  if(crisp || blur===0&&halo===0&&bloom===0)return raw;
-  const canvas=spriteCanvas(side,chars.length),out=canvas.getContext("2d")!;
-  if(bloom>0||halo>0){
-    const tint=spriteCanvas(side,chars.length),t=tint.getContext("2d")!;
-    t.drawImage(raw,0,0);t.globalCompositeOperation="source-in";
-    t.fillStyle=glow;t.fillRect(0,0,raw.width,side);
-    if(bloom>0){
-      out.globalAlpha=clamp(bloom,0,1)*.45;
-      out.filter="blur("+(bloomRadius??Math.max(.35,blur*1.15))+"px)";
-      out.drawImage(tint,0,0);
-    }
-    if(halo>0){
-      out.globalAlpha=clamp(halo,0,1)*.45;
-      out.filter="blur("+Math.max(.25,haloBlur*.5,blur*.6)+"px)";
-      out.drawImage(tint,0,0);
-    }
-  }
-  out.globalAlpha=1;out.filter=blur>0?"blur("+blur+"px)":"none";
-  out.drawImage(raw,0,0);
-  return canvas;
-}
-// Condensation is a separate, editable depth plane. A small cached haze
-// texture and a glyph atlas give the impression of wet glass without
-// filtering or redrawing the entire scene with expensive blur.
+// Condensation uses a cached haze texture and individual beads.
 function makeMist(color: string, seed: number) {
   const canvas=document.createElement("canvas");
   canvas.width=240;canvas.height=150;
@@ -157,12 +106,10 @@ export function glassDrop(key: number,time: number,runoff: number) {
   return {x,y:start+travel,travel,fade,slides,progress};
 }
 function createGlassLayer(_initial: Layer): WeatherLayer{
-  let cache=new Map<string,HTMLCanvasElement>(),signature="",mist: HTMLCanvasElement|null=null,mistKey="",drops: {key:number;size:number}[]=[];
+  let mist: HTMLCanvasElement|null=null,mistKey="",drops: {key:number;size:number}[]=[];
   let seedKey="";
-  function draw(ctx: SpriteSurface,l: Layer,t: number,metrics: Metrics){
+  function draw(ctx: SceneSurface,l: Layer,t: number,metrics: Metrics){
     const {width,height,dpr}=metrics,sx=width/1600,sy=height/1000;
-    const sig=[l.color,l.glow,l.width,l.halo,l.haloBlur,l.bloom,l.blur,l.focusBlur,dpr].join(":");
-    if(sig!==signature){cache.clear();signature=sig}
     const seed=Math.floor(l.phase*1000)*71;
     if(l.count+":"+seed!==seedKey){
       drops=Array.from({length:l.count},(_,i)=>({key:seed+i*17,size:.6+rand(seed+i*17+47)*.8}));
@@ -176,21 +123,10 @@ function createGlassLayer(_initial: Layer): WeatherLayer{
     }
     if(l.beads<=0){ctx.globalAlpha=1;return}
     const angle=l.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
-    const weight=l.width>=1.4?700:l.width>=1?600:400;
-    function paint(ch: string,x: number,y: number,size: number,alpha: number){
-      const px=(l.x+x*c-y*s)*sx,py=(l.y+x*s+y*c)*sy;
-      const b=round(l.focusBlur*dpr*4)/4;
-      const radius=size+3*Math.max(l.blur*dpr,l.haloBlur*dpr*.5,b,1)+3;
-      if(alpha<=.001||px+radius<0||py+radius<0||px-radius>width||py-radius>height)return;
-      const id=ch+":"+size+":"+b;
-      let sprite=cache.get(id);
-      if(!sprite){
-        sprite=makeSprite(ch,size,weight,l.color,l.glow,b,l.halo,l.bloom,l.haloBlur*dpr,false,Math.max(.35,l.blur*dpr));
-        if(cache.size>=192)cache.delete(cache.keys().next().value!);
-        cache.set(id,sprite);
-      }
-      ctx.globalAlpha=clamp(alpha,0,1);
-      ctx.drawImage(sprite,round(px-sprite.width/2),round(py-sprite.height/2));
+    function paint(x: number, y: number, size: number, alpha: number) {
+      if (alpha <= .001) return;
+      const px=(l.x+x*c-y*s)*sx, py=(l.y+x*s+y*c)*sy;
+      ctx.mark({x:px, y:py, width:size*.65, height:size, color:l.color, light:clamp(alpha,0,1)});
     }
     const time=t*l.speed;
     for(const drop of drops){
@@ -203,11 +139,10 @@ function createGlassLayer(_initial: Layer): WeatherLayer{
         const pitch=Math.max(7,size/sy*1.4),steps=Math.min(12,Math.floor(length/pitch));
         for(let j=steps;j>=1;j--){
           const fade=Math.pow(1-j/(steps+1),1.6);
-          paint(j%3===0?":":".",x,y-j*pitch,Math.max(2,round(size*.7)),alpha*.42*fade);
+          paint(x,y-j*pitch,Math.max(2,round(size*.7)),alpha*.42*fade);
         }
       }
-      const ch=drop.size>1.18?"o":drop.size>.88?"'":".";
-      paint(ch,x,y,size,alpha);
+      paint(x,y,size,alpha);
     }
     ctx.globalAlpha=1;
   }
@@ -221,15 +156,13 @@ export function createWeatherLayer(initial: Layer): WeatherLayer{
   if(initial.type==="embers")return createEmbersLayer(initial);
   if(initial.type==="galaxy")return createGalaxyLayer(initial);
   if(initial.type==="glass")return createGlassLayer(initial);
-  let cache=new Map<string,HTMLCanvasElement>(),signature="",particles=seeds(initial);
+  let particles=seeds(initial);
   const tracks: Track[]=[];
   let seedKey=initial.count+":"+initial.phase;
-  function draw(ctx: SpriteSurface,l: Layer,t: number,metrics: Metrics){
+  function draw(ctx: SceneSurface,l: Layer,t: number,metrics: Metrics){
     const {width,height,dpr}=metrics,sx=width/1600,sy=height/1000;
     const nextSeed=l.count+":"+l.phase;
     if(nextSeed!==seedKey){particles=seeds(l);seedKey=nextSeed;tracks.length=0}
-    const sig=[l.type,l.color,l.glow,l.width,l.halo,l.haloBlur,l.bloom,l.blur,l.focusBlur,dpr].join(":");
-    if(sig!==signature){cache.clear();signature=sig}
     const angle=l.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
     const originX=l.x,originY=l.y;
     const toX=(x: number,y: number)=>(originX+x*c-y*s)*sx;
@@ -246,29 +179,14 @@ export function createWeatherLayer(initial: Layer): WeatherLayer{
     tracks.length=Math.ceil(particles.length*density);
     const sizeScale=l.rainStyle?Math.min(sy,1.1*dpr)*(.8+.2*density):sy;
     const rainSize=Math.max(round(5*dpr),round(planeSize*sizeScale));
-    const weight=l.width>=1.4?700:l.width>=1?600:400;
-    const haloBlur=l.haloBlur*dpr;
-    function paint(ch: string,x: number,y: number,blur: number,alpha: number,head=false){
-      if(alpha<=.001)return;
-      const px=toX(x,y),py=toY(x,y),b=round(blur*4)/4;
-      const pad=head?2:Math.ceil(3*Math.max(b,haloBlur*.5,1)+2);
-      const radius=rainSize*.7+pad;
-      if(px+radius<0||px-radius>width||py+radius<0||py-radius>height)return;
-      // Rasterize, blur and upload each Matrix alphabet once per depth.
-      // Oversized custom glyphs still fit individually in the 2048px atlas.
-      const chars=column && Math.ceil(radius*2)*phosphorChars.length+2<=2048 ? phosphorChars : ch;
-      const id=chars+":"+rainSize+":"+b+":"+head;
-      let sprite=cache.get(id);
-      if(!sprite){
-        sprite=makeSprite(chars,rainSize,weight,l.color,l.glow,b,head?0:l.halo,head?0:l.bloom,head?0:haloBlur,head,null);
-        // Bound each cache without invalidating the other, already cached glyphs.
-        if(cache.size>=512)cache.delete(cache.keys().next().value!);
-        cache.set(id,sprite);
-      }
-      ctx.globalAlpha=clamp(alpha,0,1);
-      const side=sprite.height, left=px-side/2, top=py-side/2;
-      if(column)ctx.drawImage(sprite,chars.indexOf(ch)*side,0,side,side,round(left),round(top),side,side);
-      else ctx.drawImage(sprite,left,top);
+    function paint(ch: string, x: number, y: number, alpha: number, head=false) {
+      if (alpha <= .001) return;
+      const pulse = .72 + .28*((ch.charCodeAt(0)*17%11)/10);
+      const size = rainSize*(head ? .72 : .62);
+      ctx.mark({
+        x: toX(x,y), y: toY(x,y), width: size*(.62+.18*pulse), height: size,
+        color: l.color, light: clamp(alpha*pulse,0,1),
+      });
     }
     for(let i=0;i<tracks.length;i++){
       const p=particles[i], point=tracks[i]??=track();
@@ -295,21 +213,19 @@ export function createWeatherLayer(initial: Layer): WeatherLayer{
       // tip to the next row never re-rolls all the letters in the wake.
       const clockAt=(j: number)=>p.clocks[column?(row-j+p.clocks.length)%p.clocks.length:j];
       for(let j=tail;j>=1;j--){
-        const u=(j+progress)/(tail+1),band=Math.min(4,Math.floor((j-1)/tail*5));
-        const blur=rainTailBlur(l.blur,band,dpr);
+        const u=(j+progress)/(tail+1);
         const alpha=intensity*l.trailOpacity*Math.pow(1-u,1.35);
         const ch=character(clockAt(j),time,l.twinkle,l.twinkleRate,column?phosphorChars:u>.65?rainTailChars:rainChars);
-        paint(ch,cellX(j),headY-j*pitchY,blur,alpha);
+        paint(ch,cellX(j),headY-j*pitchY,alpha);
       }
-      // No blur, halo or bloom is baked into head sprites.
       point.char=character(clockAt(0),time,l.twinkle,l.twinkleRate,column?phosphorChars:rainChars);
       if(column){
         const pass=progress*progress*(3-2*progress);
         const next=character(clockAt(-1),time,l.twinkle,l.twinkleRate,phosphorChars);
         const afterglow=l.trailOpacity*Math.pow(tail/(tail+1),1.35);
-        paint(next,x,headY+pitchY,0,intensity*pass,true);
-        paint(point.char,x,headY,0,intensity*(1-pass*(1-afterglow)),true);
-      }else paint(point.char,x,headY,0,intensity,true);
+        paint(next,x,headY+pitchY,intensity*pass,true);
+        paint(point.char,x,headY,intensity*(1-pass*(1-afterglow)),true);
+      }else paint(point.char,x,headY,intensity,true);
     }
     ctx.globalAlpha=1;
   }

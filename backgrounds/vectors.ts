@@ -36,7 +36,7 @@ function geometry(l: Layer,t: number,dt: number,rim: Rim,realTime: number): [str
   }
   return [d,b||d];
 }
-function rim(): Rim {return {glyphAspect:1,lifeKey:"",lifeStep:0,life:new Uint8Array(0),dead:new Uint8Array(0),offset:new Float64Array(N),velocity:new Float64Array(N),force:new Float64Array(N),target:new Float64Array(N),prev:null}}
+function rim(): Rim {return {lifeKey:"",lifeStep:0,life:new Uint8Array(0),dead:new Uint8Array(0),offset:new Float64Array(N),velocity:new Float64Array(N),force:new Float64Array(N),target:new Float64Array(N),prev:null}}
 
 // Only non-particle SVG layers need the geometry solver and its state.
 export function createVectorLayer(layer: Layer, scene: Scene) {
@@ -45,8 +45,7 @@ export function createVectorLayer(layer: Layer, scene: Scene) {
   return {
     detail: EXTRA_TYPES.includes(layer.type),
     reset() { state = { ...rim(), scene }; },
-    paths(current: Layer, t: number, dt: number, realTime: number, glyphAspect: number) {
-      state.glyphAspect = glyphAspect;
+    paths(current: Layer, t: number, dt: number, realTime: number) {
       return geometry(current, t, dt, state, realTime);
     },
   };

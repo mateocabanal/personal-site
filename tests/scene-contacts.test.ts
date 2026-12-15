@@ -3,8 +3,8 @@ import { after, before, test } from "node:test";
 import { particlePath } from "../backgrounds/particles.ts";
 import { BUILTINS } from "../backgrounds/presets.ts";
 import { frontAt, iceHop } from "../backgrounds/fronts.ts";
-import { phosphorChars, type Scene } from "../backgrounds/scene.ts";
-import type { Point, SpriteSurface } from "../backgrounds/types.ts";
+import type { Scene } from "../backgrounds/scene.ts";
+import type { Point, SceneSurface } from "../backgrounds/types.ts";
 import { createWeatherLayer } from "../backgrounds/weather.ts";
 import { contactFor } from "../shell/effects/contact.ts";
 
@@ -25,8 +25,12 @@ function weather(name: "rain" | "matrix" | "galaxy" | "embers", dpr: number, vie
   const metrics = { width: viewport.width*dpr, height: viewport.height*dpr, dpr };
   function render(t: number) {
     const marks: { x: number; y: number; alpha: number; width: number; height: number }[] = [];
-    const surface: SpriteSurface = {
+    const surface: SceneSurface = {
       globalAlpha: 1, clearRect() {},
+      mark({x, y, width, height, light}) {
+        assert.ok(light >= 0 && light <= 1);
+        marks.push({ x:x/dpr, y:y/dpr, alpha:light, width:width/dpr, height:height/dpr });
+      },
       drawImage(sprite, sx, sy, sw = sprite.width, sh = sprite.height,
         x: number = sx, y: number = sy, w: number = sw, h: number = sh) {
         assert.ok(this.globalAlpha >= 0 && this.globalAlpha <= 1);
@@ -79,7 +83,7 @@ test("history briefly lights just its source star and the same glint used by the
   assert.equal(draw(.9),particlePath(sky,.9));
 });
 
-test("each windblown raindrop is one moving glyph with fractional frame positions", () => {
+test("each windblown raindrop is one moving mark with fractional frame positions", () => {
   for (const dpr of [1, 2]) {
     const { scene, render } = weather("rain", dpr);
     render(2);
@@ -196,26 +200,22 @@ test("hail loses height after the first rebound while sleet stops after a single
   assert.equal(iceHop(false,1,1,.2,.3).alpha,0);
 });
 
-test("Matrix shares one strip per blur level and samples one cell at a time", () => {
+test("Matrix emits light with multiple intensities and sizes without pre-rendering letters", () => {
   const layer = BUILTINS.matrix.layers[1];
-  const strips = new Set<HTMLCanvasElement>();
-  const cells = new Set<number>();
-  const stream = createWeatherLayer(layer);
-  stream.draw({
+  const sizes = new Set<number>(), lights = new Set<number>();
+  createWeatherLayer(layer).draw({
     globalAlpha: 1, clearRect() {},
-    drawImage(sprite, sx, sy, sw, sh) {
-      const size = sprite.height;
-      assert.equal(sprite.width, size * phosphorChars.length);
-      assert.equal(sy, 0);
-      assert.equal(sw, size);
-      assert.equal(sh, size);
-      assert.ok(sx % size === 0 && sx >= 0 && sx + size <= sprite.width);
-      strips.add(sprite);
-      cells.add(sx / size);
+    drawImage() { assert.fail("unexpected sprite"); },
+    mark({x, y, color, width, height, light}) {
+      assert.equal(color, layer.color);
+      assert.ok(Number.isFinite(x+y) && width > 0 && width < height);
+      assert.ok(light > 0 && light <= 1);
+      sizes.add(width);
+      lights.add(light);
     },
   }, layer, 0, { width: 1320, height: 840, dpr: 1 });
-  assert.ok(strips.size <= 6); // Head and five tail bands.
-  assert.equal(cells.size, phosphorChars.length);
+  assert.ok(sizes.size > 2);
+  assert.ok(lights.size > 50);
 });
 
 test("Matrix lights the next fixed row gradually, even with glyph cycling disabled", () => {
@@ -225,8 +225,9 @@ test("Matrix lights the next fixed row gradually, even with glyph cycling disabl
     const ink = new Map<number, number>();
     stream.draw({
       globalAlpha: 1, clearRect() {},
-      drawImage(sprite, _sx, sy, _sw, _sh, _x?: number, y: number = sy) {
-        ink.set(Math.round(y+sprite.height/2), this.globalAlpha);
+      drawImage() { assert.fail("unexpected sprite"); },
+      mark({y, light}) {
+        ink.set(Math.round(y), light);
       },
     }, layer, t, {width:1600, height:1000, dpr:1});
     return ink;

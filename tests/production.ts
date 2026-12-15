@@ -41,7 +41,7 @@ for (const name of ["tools", "archive"]) {
 }
 assert.doesNotMatch(command, /writer-worker-|createLanguageService/);
 
-for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js", "backgrounds/webgpu.js",
+for (const asset of ["fonts/verite.woff2", "startup.js", "site-shell.js",
   "shell/commands/mcrypt/worker.js", ...index.files.map((name: string) => "shell/files/" + name)]) {
   assert.ok(files.has(asset), `Missing ${asset}`);
 }
@@ -71,7 +71,9 @@ for (const file of files) {
     const shell = doc.querySelector(".web-shell");
     if (file === "index.html" || shell) {
       assert.ok(shell, `Missing terminal on ${file}`);
-      const startup = doc.querySelector('script[src^="/startup.js?"]')?.getAttribute("src");
+      const script = doc.querySelector('script[src^="/startup.js?"]');
+      assert.equal(script?.getAttribute("fetchpriority"), "low", file);
+      const startup = script?.getAttribute("src");
       assert.ok(startup, `Missing versioned startup script on ${file}`);
       checkModule(startup, file);
       checkModule("/site-shell.js?v=" + shell.getAttribute("data-shell-version"), file);
@@ -90,13 +92,16 @@ for (const file of files) {
     assert.notEqual(file, "startup.js", "Initial module must load without an import waterfall");
     const source = String(node.source.value);
     assert.notEqual(source, "#hooks", "Unresolved #hooks in " + file);
+    assert.notEqual(source, "#ascii", "Unresolved #ascii in " + file);
     assert.notEqual(source, "#ui", "Unresolved #ui in " + file);
     if (source.startsWith(".")) checkModule(source, file);
   }
   for (const [, source] of code.matchAll(/\bimport\(["'](\.[^"']+)["']\)/g)) checkModule(source, file);
 }
 
-// Count both requests for the default scene, even on browsers without WebGPU.
-const bytes = gzipSync(read("startup.js")).length + gzipSync(read("backgrounds/webgpu.js")).length;
+// The default scene must work in one request, including GPU acceleration.
+assert.doesNotMatch(read("startup.js"), /import\(["'][^"']*(?:webgpu|ascii-gpu|ascii-canvas|radiance)\.js/);
+assert.match(read("startup.js"), /requestAdapter/);
+const bytes = gzipSync(read("startup.js")).length;
 console.log(`Startup JavaScript including WebGPU: ${bytes} bytes gzipped`);
 assert.ok(bytes <= 18 * 1024, "Startup JavaScript exceeded 18 KiB gzipped. Check for eager imports.");

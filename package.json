@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "imports": {
+    "#ascii": "./_includes/ascii/index.ts",
     "#hooks": "./hooks.ts",
     "#ui": "./_includes/ui/index.ts"
   },
@@ -71,6 +72,7 @@
     "@types/node": "^26.6.12",
     "@webgpu/types": "^0.1.74",
     "esbuild": "0.28.2",
+    "estree-util-visit": "2.0.0",
     "fflate": "^0.8.2",
     "katex": "0.19.1",
     "markdown-it": "15.0.3",

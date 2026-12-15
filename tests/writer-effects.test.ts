@@ -129,7 +129,7 @@ test("the foreground rain catches real drops once on the nearest Writer ledge", 
       hits.add(x+"@"+ledge.y);
     },
   };
-  const ctx = { globalAlpha: 1, clearRect() {}, drawImage() {} };
+  const ctx = { globalAlpha: 1, clearRect() {}, drawImage() {}, mark() {} };
   const scene = { weather: [rain], writer };
   for (let i=0; i<120; i++) rain.draw(ctx,layer,i/60,{width:800,height:600,dpr:1},scene);
   assert.ok(hits.size > 0);

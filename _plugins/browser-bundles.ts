@@ -41,7 +41,9 @@ export default function browserBundles() {
         // Group shared code first so focusing the prompt or waking the pet
         // doesn't pull in a weather renderer or a terminal session.
         manualChunks: {
-          startup: ["/startup.js", "/shell/effects/drip.js"],
+          // Tide immediately uses the GPU helper on capable browsers.
+          // Keep device initialization lazy without a second network trip.
+          startup: ["/startup.js", "/shell/effects/drip.js", "/backgrounds/ascii-gpu.js"],
           shared: ["/shell/input.js", "/backgrounds/fronts.js"],
           effects: ["/shell/effects/index.js"],
           weather: ["/backgrounds/weather.js"],
@@ -66,7 +68,11 @@ export default function browserBundles() {
       for (const page of allPages) {
         if (!page.isHTML) continue;
         const doc = page.document;
-        doc.querySelector('script[src="/startup.js"]')?.setAttribute("src", "/startup.js?v=" + startup);
+        const script = doc.querySelector('script[src="/startup.js"]');
+        script?.setAttribute("src", "/startup.js?v=" + startup);
+        // Text and sky are already in the HTML. Give the preloaded font
+        // priority while the deferred module downloads in parallel.
+        script?.setAttribute("fetchpriority", "low");
         doc.querySelector(".web-shell")?.setAttribute("data-shell-version", shell);
       }
     } finally {

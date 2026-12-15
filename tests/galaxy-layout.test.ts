@@ -54,10 +54,7 @@ test("camera travel follows a curve and uses one focal length at every aspect ra
   }
 });
 
-test("the dense core orbits in the wide shot and moves smoothly through the dive", t => {
-  const ink = { fillText() {}, fillRect() {} };
-  Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => ink }) } });
-  t.after(() => { Reflect.deleteProperty(globalThis, "document"); });
+test("the dense core orbits in the wide shot and moves smoothly through the dive", () => {
   const scene = createGalaxyLayer(layer);
   const disk = scene.disk!;
   function sample(travel: number, time: number) {
@@ -65,8 +62,10 @@ test("the dense core orbits in the wide shot and moves smoothly through the dive
     let moving = 0;
     scene.draw({
       globalAlpha: 1, clearRect() {},
-      drawImage(sprite, x, y, w = sprite.width, h = sprite.height) {
-        if (!Number.isInteger(2*x+w) && !Number.isInteger(2*y+h)) moving++;
+      drawImage() { assert.fail("Galaxy must emit light directly"); },
+      mark({x, y, width, height}) {
+        assert.equal(width, height);
+        if (!Number.isInteger(2*x) && !Number.isInteger(2*y)) moving++;
       },
     }, layer, time, { width: 1280, height: 800, dpr: 1 });
     assert.ok(moving > 500);
@@ -152,7 +151,7 @@ test("the strands stay low and show a near-to-far size difference as the camera 
     for (const time of [0, 18, 42, 68]) {
       const project = galaxyProjector(galaxyView(layer, width, height, time, 1));
       let near = 0, far = 0, left = 0, right = 0, low = 0, visible = 0;
-      drawArmDust(dust, time, project, (_glyph, _color, x, y, size, alpha) => {
+      drawArmDust(dust, time, project, (_dust, _color, x, y, size, alpha) => {
         assert.ok(alpha >= 0 && alpha <= 1);
         if (x < .3 * width) { near += size; left++; }
         if (x > .7 * width) { far += size; right++; }

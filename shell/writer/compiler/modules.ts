@@ -1,4 +1,5 @@
 import * as ssx from "@lumeland/ssx/jsx-runtime";
+import * as ascii from "#ascii";
 import * as ui from "#ui";
 import * as hooks from "#hooks";
 import { resolvePath } from "../paths.ts";
@@ -20,6 +21,7 @@ export function loader(paths: Set<string>, factory: (path: string) => Factory) {
   function evaluate(name: string, run: Factory, module: Module = { exports: {} }) {
     run(module.exports, module, spec => {
       if (spec === "@lumeland/ssx/jsx-runtime") return ssx;
+      if (spec === "#ascii") return ascii;
       if (spec === "#ui") return ui;
       if (spec === "#hooks") return hooks;
       const path = resolvePath(name, spec, paths);

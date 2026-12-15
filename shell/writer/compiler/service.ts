@@ -7,7 +7,7 @@ import type { Problem, Request, Result, Source } from "./model.ts";
 const options: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
-  paths: { "#hooks": ["/hooks.ts"], "#ui": ["/ui/index.ts"] },
+  paths: { "#ascii": ["/ascii/index.ts"], "#hooks": ["/hooks.ts"], "#ui": ["/ui/index.ts"] },
   jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "@lumeland/ssx",
   allowImportingTsExtensions: true, noEmit: true, strict: true, skipLibCheck: true,
   types: [], allowNonTsExtensions: true,
@@ -136,7 +136,7 @@ export function compiler(libs: Record<string, string>) {
       // export stays uncalled in the browser, leaving the preview DOM intact.
       for (const block of result.blocks) {
         const entry = block.entry ?? active;
-        if (/\.mdx$/i.test(entry) && (block.code.includes("#hooks") || block.code.includes("#ui"))) {
+        if (/\.mdx$/i.test(entry) && ["#hooks", "#ui", "#ascii"].some(spec => block.code.includes(spec))) {
           addModule(entry, block.code);
           break;
         }

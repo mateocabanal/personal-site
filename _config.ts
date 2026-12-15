@@ -44,7 +44,7 @@ site.add("/startup.ts", "/startup.js");
 site.add("/hooks.ts", "/hooks.js");
 site.add("/font-preference.ts", "/font-preference.js");
 // Only browser modules belong in the asset graph.
-for (const name of ["main", "frames", "particles", "scene", "engine", "vectors", "patterns", "weather", "fronts", "rain", "rain-glyphs", "snow", "galaxy", "galaxy-layout", "galaxy-space", "galaxy-arm", "pixels", "tide", "webgpu", "presets", "library"]) {
+for (const name of ["main", "frames", "viewport", "particles", "scene", "engine", "vectors", "patterns", "weather", "fronts", "rain", "rain-glyphs", "snow", "galaxy", "galaxy-layout", "galaxy-space", "galaxy-arm", "pixels", "tide", "ascii", "ascii-canvas", "ascii-gpu", "radiance", "presets", "library"]) {
   site.add(`/backgrounds/${name}.ts`, `/backgrounds/${name}.js`);
 }
 site.add("/shell-loader.ts", "/shell-loader.js");
@@ -57,7 +57,7 @@ site.add("/shell/input.ts", "/shell/input.js");
 site.add("/shell/syntax.ts", "/shell/syntax.js");
 site.add("/shell/effects", path => path.endsWith(".ts") ? path.slice(0, -3) + ".js" : path);
 site.add("/shell/commands", path => path.endsWith(".ts") ? path.slice(0, -3) + ".js" : path);
-site.ignore("/shell/commands.generated.d.ts", "/shell/types.ts", "/backgrounds/types.ts");
+site.ignore("/shell/commands.generated.d.ts", "/shell/types.ts", "/backgrounds/types.ts", "/backgrounds/surface.ts");
 site.data("metas", { site: "Mateo", lang: "en", title: "=title", description: "=description" });
 
 // Prism runs exclusively at build time. Register grammars for technical posts.

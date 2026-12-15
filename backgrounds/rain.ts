@@ -1,6 +1,6 @@
 import type { Layer } from "./presets.ts";
 import { exposure, track, type Track } from "./scene.ts";
-import type { SpriteSurface, WeatherLayer } from "./types.ts";
+import type { SceneSurface, SpriteSurface, WeatherLayer } from "./types.ts";
 import { rainGlyph } from "./rain-glyphs.ts";
 import { ease, frontAt, iceHop, intensityAt, type Front } from "./fronts.ts";
 
@@ -92,13 +92,14 @@ function across(lane: number, slope: number, y: number, span: number) {
 
 // Hail rebounds twice. Each hop loses both height and horizontal speed.
 // A grain of sleet makes just one low skip on the wet surface.
-function bounce(ctx: SpriteSurface, glyph: HTMLCanvasElement, x: number, y: number, age: number,
-  depth: number, wind: number, alpha: number, dpr: number, hail: boolean, spin: number) {
+function bounce(ctx: SceneSurface, glyph: HTMLCanvasElement, x: number, y: number, age: number,
+  depth: number, wind: number, alpha: number, dpr: number, hail: boolean, spin: number, color: string) {
   const u = age/(hail ? .34+.18*depth : .15+.04*depth);
   if (u >= 1) return;
   const hop = iceHop(hail, u, depth, wind, spin);
-  ctx.globalAlpha = alpha*hop.alpha;
-  ctx.drawImage(glyph, (x+hop.x)*dpr-glyph.width/2, (y+hop.y)*dpr-glyph.height/2);
+  ctx.mark({x:(x+hop.x)*dpr,y:(y+hop.y)*dpr,
+    width:Math.max(1,glyph.width*.55),height:Math.max(1,glyph.height*.55),
+    color,light:alpha*hop.alpha});
 }
 
 // A brief crown of spray, followed by two broken arcs in perspective.
@@ -214,6 +215,7 @@ export function createRainLayer(initial: Layer): WeatherLayer {
         }
         const scale = front.kind === "rain" ? .76+.24*power : front.kind === "hail" ? .79 : .69;
         const px = max(5,round(size*f.size*scale*dpr));
+        // Keep the compact bitmap for the prompt animation only.
         const key = char+px;
         let glyph = glyphs.get(key);
         if (!glyph) {
@@ -221,7 +223,7 @@ export function createRainLayer(initial: Layer): WeatherLayer {
           glyphs.set(key,glyph);
         }
         if (age >= 0) {
-          bounce(ctx,glyph,across(lane,slope,stop,span),stop,age,z,slope,alpha,dpr,front.kind==="hail",f.slant);
+          bounce(ctx,glyph,across(lane,slope,stop,span),stop,age,z,slope,alpha,dpr,front.kind==="hail",f.slant,l.color);
           continue;
         }
         p.slope = slope;
@@ -232,8 +234,12 @@ export function createRainLayer(initial: Layer): WeatherLayer {
         p.dpr = dpr;
         p.sprite = glyph;
         p.cellX ??= j => p.x-j*p.pitch*p.slope;
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(glyph, p.x*dpr-glyph.width/2, p.y*dpr-glyph.height/2);
+        const hail = front.kind === "hail", sleet = front.kind === "sleet";
+        ctx.mark({
+          x: p.x*dpr, y: p.y*dpr, width: Math.max(.7*dpr, px*(hail ? .42 : sleet ? .19 : .10)),
+          height: px*(hail ? .45 : sleet ? .52 : .42+.55*f.ink),
+          color: l.color, light: alpha, angle: hail ? 0 : -Math.atan(slope),
+        });
       }
       ctx.globalAlpha = 1;
     },

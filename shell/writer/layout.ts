@@ -51,6 +51,7 @@ export const help = `
     <dt>:buffers</dt><dd>Choose a buffer · :bn / :bp cycle · :b 2 jumps to buffer 2</dd>
     <dt>:bd / :bd!</dt><dd>Close this buffer / discard it</dd>
     <dt>:example</dt><dd>Try an interactive MDX post with TSX and #hooks</dd>
+    <dt>:example ascii</dt><dd>Draw an animated square in MDX with #ascii</dd>
     <dt>Ctrl+Space</dt><dd>Complete code or a relative import in Insert mode</dd>
     <dt>:export</dt><dd>Download all buffers as writer.zip</dd>
     <dt>:w [name.md]</dt><dd>Download · Ctrl or Cmd + S also saves</dd>

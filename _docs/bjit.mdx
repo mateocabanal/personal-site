@@ -1,0 +1,165 @@
+---
+title: BJIT
+date: 2026-12-11
+description: How my Brainfuck compiler turns four characters into one ARM64 instruction.
+draft: true
+---
+
+import { Button, ButtonGroup, ButtonLink, Checkbox, Output, Panel, Select, Slider, ref } from "#ui"
+
+I had a day set aside to do absolutely nothing. I got bored and wrote a Brainfuck compiler in C.
+
+I called it BJIT. About 24 hours later I had it running on ARM64.
+
+Here's my favourite four-byte program.
+
+```text
+>>>>
+```
+
+It prints nothing. It leaves every byte of the tape untouched. All it does is move the pointer four cells to the right.
+
+Here's what BJIT emits for those four characters.
+
+```text
+29 11 00 91
+```
+
+Four bytes in, four bytes out. So what did I save?
+
+## Four moves, one instruction
+
+BJIT starts with 30,000 bytes of zeroed memory. The generated code keeps the base address of that tape in `x10` and the current cell index in `x9`. Moving right means adding one to `x9`. There's no reason to touch memory yet.
+
+The simplest compiler I could write would emit this.
+
+```armasm
+add x9, x9, #1
+add x9, x9, #1
+add x9, x9, #1
+add x9, x9, #1
+```
+
+Each instruction needs the result of the previous one. But nobody reads the three intermediate positions. I can count the moves while I'm reading the source and emit a single instruction.
+
+```armasm
+add x9, x9, #4
+```
+
+That's 16 bytes of instructions down to four. The setup code and the return are the same either way.
+
+## Step through it
+
+Try four steps in source mode. Switch to folded mode and press step once. Both runs end at cell 4. Change the number of moves and watch which byte of the instruction changes.
+
+export function TapeDemo() {
+  "use client"
+  const source = ref(), tape = ref(), asm = ref(), bytes = ref()
+  let n = 4, i = 0, folded = false, show = true
+  function draw() {
+    source.current.value = ">".repeat(n)
+    tape.current.value = ".".repeat(i) + "^" + ".".repeat(8 - i) + "  x9 = " + i
+    asm.current.value = "add x9, x9, #" + n
+    bytes.current.value = show ? "29 " + (1 + 4 * n).toString(16).padStart(2, "0") + " 00 91" : ""
+  }
+  function reset() { i = 0; draw() }
+  function step() { i = folded ? n : Math.min(i + 1, n); draw() }
+  return (
+    <Panel title="BJIT / tape pointer">
+      <ButtonGroup>
+        <Slider label="moves" min={1} max={8} value={4} onInput={e => { n = e.currentTarget.valueAsNumber; reset() }} />
+        <Select label="mode" onChange={e => { folded = e.currentTarget.value === "folded"; reset() }}>
+          <option>source</option>
+          <option>folded</option>
+        </Select>
+        <Checkbox label="show bytes" checked onChange={e => { show = e.currentTarget.checked; draw() }} />
+      </ButtonGroup>
+      <div><Output ref={source}>{">>>>"}</Output>{" -> "}<Output ref={asm}>add x9, x9, #4</Output></div>
+      <div><Output ref={bytes}>29 11 00 91</Output></div>
+      <div><Output ref={tape}>^........  x9 = 0</Output></div>
+      <ButtonGroup>
+        <Button onClick={step}>step</Button>
+        <Button onClick={reset}>reset</Button>
+      </ButtonGroup>
+    </Panel>
+  )
+}
+
+<TapeDemo />
+
+The caret marks the selected cell. This is a model of the two ways to advance the index. The assembly and bytes always show what BJIT emits.
+
+## Where the `11` comes from
+
+My assembler lives in `src/microasm.c`. To encode this particular add, I start with the opcode and fill in the register numbers and the immediate.
+
+```c
+uint32_t word = 0x91000000;
+word |= 9;        // destination
+word |= 9 << 5;   // source
+word |= 4 << 10;  // immediate
+```
+
+That gives me `0x91001129`. The emitter writes the low byte first, so in memory I see `29 11 00 91`.
+
+The fun part is that the second byte already contains a bit of the source register number. With an immediate of zero it's `01`. Each extra move adds `04` to that byte for the range in the demo. Four moves give me `01 + 10 = 11` in hex.
+
+## What breaks the run?
+
+Put a `+` in the middle.
+
+```text
+>>+>>
+```
+
+The pointer still ends up at cell 4. This time cell 2 has to contain 1.
+
+BJIT reads ahead as long as it keeps seeing `>`. When it hits the `+`, it puts that character back with `ungetc` and emits an add for the first two moves. The next trip through the compiler's switch handles the `+`. Now the generated code needs the address of a real byte.
+
+```armasm
+add  x12, x9, x10
+ldrb w13, [x12]
+add  x13, x13, #1
+strb w13, [x12]
+mov  x13, #0
+```
+
+Only after that store can the second pair of moves advance the index again. If I folded all four moves up front, I'd increment the wrong cell.
+
+## Jumping to code I haven't written yet
+
+Loops gave me the opposite problem. At a `[`, a zero cell means skip ahead to the instruction after the matching `]`. I'm emitting code as I read the file. I don't know that address yet.
+
+Counting characters won't tell me how far to jump. Four moves take one instruction. A single `+` takes several.
+
+I leave space for a branch and push a loop ID onto a stack. When I see a `]`, I pop the ID and record the other end. Once I've emitted the program, I go back and fill in the branch offsets. The stack gives me the right pairs even when the loops are nested.
+
+Here's a program that actually prints something.
+
+```text
+++++++++[>++++++++<-]>+.
+```
+
+The first eight `+` instructions set cell 0 to 8. Each trip around the loop adds 8 to cell 1 and subtracts 1 from cell 0. After eight trips, cell 1 holds 64. The final `>+.` moves over, adds one and writes the byte. I get `A`, or `0x41`.
+
+## Is it a JIT?
+
+I still go back and forth on the name. BJIT compiles the entire file before it runs the first Brainfuck instruction. In the default mode I call the generated code directly from C, passing it the address of the tape. The `-c` path writes the code into an ARM64 ELF file.
+
+I used that second path to check the example at the top of this post.
+
+```sh
+printf '>>>>' > four.bf
+./bjit -c four four.bf
+hexdump -C four
+```
+
+In my build, `29 11 00 91` starts at file offset `0x178`, right before the return instruction. There's a loose end in the ELF writer too. On my Mac, `file four` reports an invalid version. The header sets the version byte in `e_ident` but leaves `e_version` at zero. I ran the letter example through the in-memory path.
+
+Both paths use the same little assembler. If you want to follow a single instruction through it, start at `case '>'` in `compile_bf`, then follow `asm_arm64_immadd` down to `asm_write_32bit`. That's the whole trip from four angle brackets to four bytes.
+
+<ButtonGroup>
+  <ButtonLink href="https://github.com/mateocabanal/bjit">source</ButtonLink>
+  <ButtonLink href="https://github.com/mateocabanal/bjit/blob/main/src/main.c">compiler</ButtonLink>
+  <ButtonLink href="https://github.com/mateocabanal/bjit/blob/main/src/microasm.c">assembler</ButtonLink>
+</ButtonGroup>

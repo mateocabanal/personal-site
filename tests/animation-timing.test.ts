@@ -26,20 +26,30 @@ test("Tide is the default and its stars drift and glint above the waves", () => 
 
 test("the renderer follows every display frame and excludes time spent suspended", t => {
   const pending = new Map<number, FrameRequestCallback>();
-  let id = 0;
+  let id = 0, canvases = 0;
   let notifyResize: () => void;
   const document = Object.assign(new EventTarget(), {
     hidden: false,
     createElement: () => ({
-      style: {}, dataset: {}, setAttribute() {}, remove() {},
-      getContext: () => ({ clearRect() {}, fillRect() {}, drawImage() {} }),
+      id: ++canvases, style: {}, dataset: {}, setAttribute() {}, remove() {},
+      getContext: () => ({
+        clearRect() {}, fillRect() {}, drawImage() {}, setTransform() {}, save() {}, restore() {},
+        beginPath() {}, rect() {}, clip() {}, fillText() {}, stroke() {}, fill() {},
+        measureText() { return {actualBoundingBoxAscent: 7, actualBoundingBoxDescent: 2}; },
+        putImageData() {},
+        createImageData(width: number, height: number) { return { data: new Uint8ClampedArray(width*height*4) }; },
+        getImageData(_x: number, _y: number, width: number, height: number) {
+          return { data: new Uint8ClampedArray(width*height*4) };
+        },
+      }),
     }),
-    createElementNS: () => ({ style: {}, setAttribute() {}, append() {}, prepend() {}, remove() {} }),
   });
   const reduced = Object.assign(new EventTarget(), { matches: false });
   const browser = {
     document,
     window: { devicePixelRatio: 1 },
+    Path2D: class { addPath() {} },
+    DOMMatrix: class {},
     matchMedia: (query: string) => query.includes("reduced-motion") ? reduced : new EventTarget(),
     ResizeObserver: class {
       constructor(callback: () => void) { notifyResize = callback; }
@@ -55,15 +65,26 @@ test("the renderer follows every display frame and excludes time spent suspended
   Object.assign(globalThis, browser);
   t.after(() => { for (const name of Object.keys(browser)) Reflect.deleteProperty(globalThis, name); });
   const host = {
-    clientWidth: 800, clientHeight: 0, style: {},
+    clientWidth: 800, clientHeight: 600, style: {},
     classList: { toggle() {}, remove() {} }, replaceChildren() {}, append() {},
   } as unknown as HTMLElement;
+  // Even a disabled weather or vector layer must not trigger setup.
+  const off = createRenderer(host, BUILTINS.still, {
+    createWeatherLayer() { throw Error("disabled layer was initialized"); },
+  });
+  off.set(normalize({ layers:[{type:"terrain",enabled:false}, {type:"rain3d",enabled:false}] }));
+  assert.equal(canvases, 0);
+  assert.equal(pending.size, 0);
+  off.destroy();
+
   let frames = 0;
   const legacy = normalize({ ...BUILTINS.tide, fps: 24 });
+  Object.assign(host, {clientHeight: 0});
   const renderer = createRenderer(host, legacy, { createWeatherLayer, createVectorLayer, onFrame: () => frames++ });
   // A pane can mount before layout. Stretching a 1x1 Tide frame paints the
   // whole viewport green, so the first draw must wait for a real size.
   assert.equal(frames, 0);
+  assert.equal(canvases, 0);
   Object.assign(host, { clientHeight: 600 });
   notifyResize!();
   frame(0);

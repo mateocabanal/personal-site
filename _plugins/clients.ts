@@ -14,7 +14,8 @@ export function mdxHooks() {
     for (const node of root.children) {
       if (node.type !== "mdxjsEsm") continue;
       for (const statement of node.data?.estree?.body ?? []) {
-        if (statement.type === "ImportDeclaration" && (statement.source.value === "#hooks" || statement.source.value === "#ui")) {
+        if (statement.type === "ImportDeclaration" && typeof statement.source.value === "string" &&
+            ["#ascii", "#hooks", "#ui"].includes(statement.source.value)) {
           statement.source.value = import.meta.resolve(statement.source.value);
           delete statement.source.raw;
         }

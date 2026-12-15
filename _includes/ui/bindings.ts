@@ -44,6 +44,12 @@ type Bindable = {
   [scope]?: Binding[];
 };
 
+export function bindMount(bindings: Binding[], kind: string, connect: Binding["connect"], disabled?: boolean) {
+  const key = bindings.length + "-" + kind;
+  bindings.push({ key, connect, disabled });
+  return { "data-ui-bind": key };
+}
+
 export function bind(props: Bindable, kind: string, paint?: (target: HTMLElement) => void) {
   const bindings = props[scope];
   if (!bindings) {
@@ -52,26 +58,21 @@ export function bind(props: Bindable, kind: string, paint?: (target: HTMLElement
     }
     return {};
   }
-  const key = bindings.length + "-" + kind;
-  bindings.push({
-    key, disabled: props.disabled,
-    connect(element) {
-      if (props.ref) {
-        const handle = props.ref;
-        if (targets.has(handle)) throw new Error("Each UI ref needs its own element.");
-        targets.set(handle, element);
-        useUnmount(() => { targets.delete(handle); });
-      }
-      if (paint) {
-        const refresh = () => paint(element);
-        refresh();
-        useEventListener(element, "input", refresh);
-        useEventListener(element, "change", refresh);
-      }
-      if (props.onClick) useEventListener(element, "click", props.onClick as EventListener);
-      if (props.onInput) useEventListener(element, "input", props.onInput as EventListener);
-      if (props.onChange) useEventListener(element, "change", props.onChange as EventListener);
-    },
-  });
-  return { "data-ui-bind": key };
+  return bindMount(bindings, kind, element => {
+    if (props.ref) {
+      const handle = props.ref;
+      if (targets.has(handle)) throw new Error("Each UI ref needs its own element.");
+      targets.set(handle, element);
+      useUnmount(() => { targets.delete(handle); });
+    }
+    if (paint) {
+      const refresh = () => paint(element);
+      refresh();
+      useEventListener(element, "input", refresh);
+      useEventListener(element, "change", refresh);
+    }
+    if (props.onClick) useEventListener(element, "click", props.onClick as EventListener);
+    if (props.onInput) useEventListener(element, "input", props.onInput as EventListener);
+    if (props.onChange) useEventListener(element, "change", props.onChange as EventListener);
+  }, props.disabled);
 }
