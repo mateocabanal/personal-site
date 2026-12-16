@@ -153,11 +153,13 @@ async function execute(args: string[], ctx: ShellContext) {
       ctx.print("Received " + describe(received));
       if (path) {
         try {
-          await saveLocalTransfer(ctx.local, path, received, session.signal);
+          // The sender can close immediately after the protocol acknowledges receipt.
+          // Local persistence is now independent of the transport lifecycle.
+          await saveLocalTransfer(ctx.local, path, received, ctx.signal);
           ctx.print("Saved · " + path);
           return;
         } catch (error) {
-          session.signal.throwIfAborted();
+          ctx.signal.throwIfAborted();
           ctx.print((error as Error).message + " Download the received file instead.", "shell-error");
         }
       }
