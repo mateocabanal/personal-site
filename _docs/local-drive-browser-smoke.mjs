@@ -54,7 +54,10 @@ try {
   }
   async function until(expression) {
     for (let i = 0; i < 100; i++) {
-      if (await evaluate("Boolean(" + expression + ")")) return;
+      try { if (await evaluate("Boolean(" + expression + ")")) return; }
+      catch (error) {
+        if (!/Inspected target navigated|Cannot find context|Execution context was destroyed/.test(error.message)) throw error;
+      }
       await sleep(75);
     }
     throw Error("Timed out: " + expression + "\n" + await evaluate("document.body?.innerText.slice(-1400)"));
