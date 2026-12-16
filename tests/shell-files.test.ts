@@ -27,7 +27,7 @@ test("home files are discovered independently of the opening transcript", async 
 });
 
 test("home files cannot shadow the banner or generated directories", async () => {
-  for (const name of ["banner.txt", "posts", "projects"]) await assert.rejects(index([name]), /Reserved shell filename/);
+  for (const name of ["banner.txt", "posts", "projects", "local"]) await assert.rejects(index([name]), /Reserved shell filename/);
 });
 
 function article(type: string, url: string, date: string) {

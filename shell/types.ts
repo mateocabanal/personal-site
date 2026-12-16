@@ -1,3 +1,4 @@
+import type { LocalDrive } from "./local-drive.ts";
 import type { parseArgs } from "./arguments.ts";
 
 export interface Article {
@@ -22,6 +23,7 @@ export interface InputOptions {
 }
 export interface ShellContext extends CompletionContext {
   parseArgs: typeof parseArgs;
+  local: LocalDrive;
   /** Read a console response. Rejects with AbortError on Ctrl+C. */
   input(prompt: string, options?: InputOptions): Promise<string>;
   /** Temporary status, cleared when the command finishes or asks for input. */

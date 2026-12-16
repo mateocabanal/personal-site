@@ -1,7 +1,8 @@
-// @command {"usage":"p2p [send|receive] [--turn]","description":"transfer one file between browsers with a private code. See p2p --help.","completion":"custom"}
+// @command {"usage":"p2p [send|receive] [/local/file] [--turn]","description":"transfer one file between browsers with a private code. See p2p --help.","completion":"custom"}
 import type { Command, ShellContext } from "../types.ts";
 import { newCode, pairing } from "./p2p/pairing.ts";
 import { fetchTurn, stun, turnServers, withTurn } from "./p2p/ice.ts";
+import { checkLocalDestination, localOffer, saveLocalTransfer } from "./p2p/local.ts";
 import { checkOffer, describe, transfer, wait } from "./p2p/transfer.ts";
 
 function button(label: string, action: () => void) {
@@ -73,17 +74,22 @@ async function execute(args: string[], ctx: ShellContext) {
   if (!args.length || action === "--help" || action === "-h") {
     ctx.row("p2p send", "Choose a file and share its one-time code privately.", null, "p2p send");
     ctx.row("p2p receive", "Enter the code, accept the file, then click download.", null, "p2p receive");
-    ctx.print("Up to 128 MiB. Keep both tabs open. Ctrl+C cancels.\n" +
+    ctx.print("Without a path, use the file picker or download. With /local/file, send a saved draft or save received UTF-8 text to a new file.\nUp to 128 MiB in download mode. Keep both tabs open. Ctrl+C cancels.\n" +
       "Uses PeerJS Cloud signaling and public STUN. Peers and services may see your IP address.\n" +
       "Add --turn to enter temporary TURN server JSON for relay fallback on restrictive networks.");
     return;
   }
-  const { subcommand, values } = ctx.parseArgs(args, {
-    subcommands: ["send", "receive"], options: { turn: { type: "boolean" } }, maxPositionals: 0,
+  const { subcommand, values, positionals } = ctx.parseArgs(args, {
+    subcommands: ["send", "receive"], options: { turn: { type: "boolean" } }, maxPositionals: 1,
   });
   if (!globalThis.isSecureContext || typeof RTCPeerConnection !== "function" || !crypto.subtle) {
     throw new Error("p2p requires WebRTC and HTTPS (or localhost).");
   }
+
+  const sending = subcommand === "send";
+  const path = positionals.length ? ctx.path(positionals[0]) : undefined;
+  if (path && !sending) checkLocalDestination(ctx.local, path);
+  let file = path && sending ? localOffer(ctx.local, path) : undefined;
 
   const session = new AbortController();
   const prompt = document.activeElement;
@@ -102,7 +108,6 @@ async function execute(args: string[], ctx: ShellContext) {
   };
   ctx.append(controls);
   try {
-    const sending = subcommand === "send";
     let iceServers = [stun];
     if (values.turn) {
       const json = await wait(ctx.input("TURN JSON: ", {
@@ -110,10 +115,11 @@ async function execute(args: string[], ctx: ShellContext) {
       }), session.signal, 0);
       iceServers = withTurn(turnServers(json));
     }
-    let file: File | undefined;
     if (sending) {
-      ctx.progress("Choose one file up to 128 MiB…");
-      file = await chooseFile(controls, session);
+      if (!file) {
+        ctx.progress("Choose one file up to 128 MiB…");
+        file = await chooseFile(controls, session);
+      }
       focusPrompt();
       ctx.print("Offering " + describe(checkOffer(file)));
     }
@@ -140,11 +146,21 @@ async function execute(args: string[], ctx: ShellContext) {
       signal: session.signal, progress: ctx.progress,
       async accept(offer) {
         ctx.print("Incoming file: " + describe(offer));
-        return /^(y|yes)$/i.test((await ctx.input("Accept? [y/N] ")).trim());
+        return /^(y|yes)$/i.test((await ctx.input(path ? "Accept to " + path + "? [y/N] " : "Accept? [y/N] ")).trim());
       },
     });
     if (received) {
       ctx.print("Received " + describe(received));
+      if (path) {
+        try {
+          await saveLocalTransfer(ctx.local, path, received, session.signal);
+          ctx.print("Saved · " + path);
+          return;
+        } catch (error) {
+          session.signal.throwIfAborted();
+          ctx.print((error as Error).message + " Download the received file instead.", "shell-error");
+        }
+      }
       download(ctx, received);
     } else if (file) ctx.print("Sent " + describe(file));
   } finally {

@@ -51,6 +51,7 @@ site.add("/shell-loader.ts", "/shell-loader.js");
 site.add("/site-shell.ts", "/site-shell.js");
 site.add("/shell/base.ts", "/shell/base.js");
 site.add("/shell/filesystem.ts", "/shell/filesystem.js");
+site.add("/shell/local-drive.ts", "/shell/local-drive.js");
 site.add("/shell/registry.ts", "/shell/registry.js");
 site.add("/shell/arguments.ts", "/shell/arguments.js");
 site.add("/shell/input.ts", "/shell/input.js");

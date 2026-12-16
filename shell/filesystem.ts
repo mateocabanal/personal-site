@@ -1,7 +1,8 @@
+import { localPath, type LocalDrive } from "./local-drive.ts";
 import { collections } from "./base.ts";
 import type { Article, ShellIndex } from "./types.ts";
 
-export function createFileSystem(index: ShellIndex, displays: Iterable<string>, base: URL, initialCwd = "/") {
+export function createFileSystem(index: ShellIndex, displays: Iterable<string>, base: URL, initialCwd = "/", local?: LocalDrive) {
   if (!Array.isArray(index.files)) throw new Error("Invalid shell index");
   const files = new Set([...displays, ...index.files.map(name => "/" + name)]);
   const directories = new Map<string, { entries: Article[]; empty: string }>();
@@ -19,13 +20,13 @@ export function createFileSystem(index: ShellIndex, displays: Iterable<string>, 
   }
 
   let cwd = directories.has(initialCwd) ? initialCwd : "/";
-  const isDirectory = (value: string) => value === "/" || directories.has(value);
+  const isDirectory = (value: string) => value === "/" || directories.has(value) || Boolean(local && localPath(value) && local.kind(value) === "directory");
 
   function path(value = ".") {
     if (value === "~") value = "/";
     else if (value.startsWith("~/")) value = value.slice(1);
     // Let "ls projects" and "open projects/bjit" work from article pages too.
-    else if (directories.has("/" + value.split("/", 1)[0])) value = "/" + value;
+    else if ((directories.has("/" + value.split("/", 1)[0]) || local && value.split("/", 1)[0] === "local")) value = "/" + value;
     const parts = (value.startsWith("/") ? value : `${cwd}/${value}`).split("/");
     const resolved = [];
     for (const part of parts) {
@@ -37,7 +38,7 @@ export function createFileSystem(index: ShellIndex, displays: Iterable<string>, 
 
   function existing(value: string) {
     const resolved = path(value);
-    if (isDirectory(resolved) || files.has(resolved) || articles.has(resolved)) return resolved;
+    if (isDirectory(resolved) || files.has(resolved) || articles.has(resolved) || local && localPath(resolved) && local.kind(resolved) === "file") return resolved;
     if (articles.has(resolved + ".md")) return resolved + ".md";
     // Prefer the current directory, then keep the original post shorthand at home.
     if (!value.includes("/")) {
@@ -60,8 +61,9 @@ export function createFileSystem(index: ShellIndex, displays: Iterable<string>, 
     const prefix = token.slice(0, token.lastIndexOf("/") + 1);
     const directory = path(prefix || ".");
     const names = directory === "/"
-      ? [...collections.map(dir => dir.name + "/"), ...Array.from(files, file => file.slice(1))]
-      : directories.get(directory)?.entries.map(entry => entry.file) ?? [];
+      ? [...collections.map(dir => dir.name + "/"), ...(local ? ["local/"] : []), ...Array.from(files, file => file.slice(1))]
+      : local && localPath(directory) ? local.kind(directory) === "directory" ? local.list(directory) : []
+        : directories.get(directory)?.entries.map(entry => entry.file) ?? [];
     return names.map(name => prefix + name);
   }
 

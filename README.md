@@ -81,7 +81,37 @@ You can type `ls projects` or `projects` from any page. Run `about` to read the
 introduction or `font` to browse fonts. `clear` (or Ctrl+L) clears everything above
 the prompt. Use `cat /banner.txt` to restore the navigation bar.
 
+### Local draft drive
+
+The terminal mounts a writable browser drive at the virtual path
+`/local`. It is not a URL or a folder on the web server.
+
+```text
+mkdir /local/drafts
+writer /local/drafts/hello.md
+ls /local/drafts
+cat /local/drafts/hello.md
+mv /local/drafts/hello.md /local/drafts/hello-again.md
+```
+
+Writer autosaves linked drafts and reopens the most recent saved text.
+`:w` forces a save and `:export` downloads the open buffers. Regular Writer
+paths still use the original download workflow. `rm` removes one file or an
+empty folder. Published content is always read-only.
+
+Use `local-backup export` to download the drive as JSON, and
+`local-backup import` to merge a backup without replacing different files.
+This text-only drive is capped at 2 MiB and stays in the same browser profile
+and site origin. It is not encrypted or synced; clearing site data can erase it.
+
 ### Peer-to-peer file transfer
+
+To send a draft directly, run `p2p send /local/drafts/hello.md`.
+On the other browser, run `p2p receive /local/incoming.md`, enter the one-time
+code, and accept. Existing files aren't overwritten; if storing the received
+file fails (for example it is binary or exceeds the drive limit), you can
+still download it. Without paths, the normal file picker and download flow
+is unchanged.
 
 Open the terminal in two browsers on HTTPS or localhost. Keep both tabs open.
 

@@ -44,6 +44,32 @@ export const baseCommands: BaseCommand[] = [
       await ctx.open(args[0]);
     },
   },
+  {
+    name: "mkdir", usage: "mkdir <path>", description: "create a folder on /local", completion: "path",
+    execute(args, ctx) {
+      if (args.length !== 1) throw new Error("usage: mkdir <path>");
+      ctx.local.mkdir(ctx.path(args[0]));
+    },
+  },
+  {
+    name: "mv", usage: "mv <source> <destination>", description: "rename or move a local file or folder", completion: "path",
+    execute(args, ctx) {
+      if (args.length !== 2) throw new Error("usage: mv <source> <destination>");
+      const from = ctx.path(args[0]), target = ctx.path(args[1]);
+      const to = ctx.isDirectory(target) ? target + "/" + from.split("/").at(-1) : target;
+      if (ctx.cwd === from || ctx.cwd.startsWith(from + "/")) throw new Error("Leave that folder before moving it.");
+      ctx.local.move(from, to.replace(/^\/\//, "/"));
+    },
+  },
+  {
+    name: "rm", usage: "rm <path>", description: "remove one local file or empty folder", completion: "path",
+    execute(args, ctx) {
+      if (args.length !== 1) throw new Error("usage: rm <path>");
+      const path = ctx.path(args[0]);
+      if (ctx.cwd === path) throw new Error("Leave that folder before removing it.");
+      ctx.local.remove(path);
+    },
+  },
   ...collections.map<BaseCommand>(({ name }) => ({
     name, usage: name, description: `list all published ${name}`,
     execute(_args, ctx) { ctx.list("/" + name); },

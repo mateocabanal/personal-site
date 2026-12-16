@@ -1,3 +1,5 @@
+import { createLocalDrive } from "../shell/local-drive.ts";
+import { localOffer, saveLocalTransfer, checkLocalDestination } from "../shell/commands/p2p/local.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseArgs } from "../shell/arguments.ts";
@@ -95,7 +97,7 @@ function link(channel: Channel, local: string, remote: string) {
   };
 }
 
-async function exchange(size: number, accept = true) {
+async function exchange(size: number, accept = true, file?: File) {
   const a = new Channel(), b = new Channel();
   a.other = b;
   b.other = a;
@@ -103,14 +105,14 @@ async function exchange(size: number, accept = true) {
   const bytes = Uint8Array.from({ length: size }, (_, i) => i % 251);
   const sender = new AbortController();
   const receiver = new AbortController();
-  const source = new File([bytes], "transfer.bin");
+  const source = file ?? new File([bytes], "transfer.bin");
   const sent = transfer(link(a, "ab", "cd"), pair, source, {
     signal: sender.signal, progress() {}, async accept() { throw new Error("Unexpected prompt"); },
   });
   const received = transfer(link(b, "cd", "ab"), pair, undefined, {
     signal: receiver.signal, progress() {},
     async accept(offer) {
-      assert.deepEqual(offer, { name: source.name, size });
+      assert.deepEqual(offer, { name: source.name, size: source.size });
       assert.equal(a.frames.length, 2, "only proof and metadata before consent");
       return accept;
     },
@@ -155,4 +157,42 @@ test("truncated chunks never produce a file or a receipt", async () => {
   assert.ok(!b.frames.includes("received"));
   sender.abort();
   await assert.rejects(sent, { name: "AbortError" });
+});
+
+function drive() {
+  const store = new Map<string, string>();
+  return createLocalDrive(() => ({
+    getItem: k => store.get(k) ?? null,
+    setItem: (k,v) => { store.set(k,v); },
+  }));
+}
+
+test("p2p transfers a /local draft into another drive with exact text", async () => {
+  const a = drive(), b = drive();
+  const text = "\uFEFF# draft\r\nCafé 雪\n";
+  a.mkdir("/local/drafts");
+  a.write("/local/drafts/start.md", text);
+  b.mkdir("/local/inbox");
+  const file = localOffer(a, "/local/drafts/start.md");
+  assert.equal(file.name, "start.md");
+  const { sent, received } = await exchange(0, true, file);
+  const [, incoming] = await Promise.all([sent, received]);
+  assert.ok(incoming);
+  await saveLocalTransfer(b, "/local/inbox/end.md", incoming);
+  assert.equal(b.read("/local/inbox/end.md"), text);
+  assert.equal(a.read("/local/drafts/start.md"), text);
+});
+
+test("local receive rejects wrong paths, existing files, oversized data and nontext", async () => {
+  const d = drive();
+  d.write("/local/existing", "original");
+  for (const p of ["/posts/foo.md", "/local", "/local/missing/file", "/local/existing"]) {
+    assert.throws(() => checkLocalDestination(d, p));
+  }
+  await assert.rejects(saveLocalTransfer(d, "/local/existing", new File(["new"], "foreign")), /exists|changed/);
+  for (const content of [new Uint8Array([255,254]), String.fromCharCode(0), "x".repeat(2 * 1024 * 1024 + 1)]) {
+    await assert.rejects(saveLocalTransfer(d, "/local/invalid", new File([content], "foreign")));
+    assert.equal(d.read("/local/invalid"), undefined);
+  }
+  assert.equal(d.read("/local/existing"), "original");
 });

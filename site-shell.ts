@@ -1,4 +1,5 @@
 import type { Article, InputOptions, ShellContext } from "./shell/types.ts";
+import { createLocalDrive, localPath, localRoot } from "./shell/local-drive.ts";
 import { createFileSystem } from "./shell/filesystem.ts";
 import { commandNames, getCommand, loadCommand, helpText, parseArgs, ArgumentError } from "./shell/registry.ts";
 import { DEFAULT_LINE_LIMIT, inputError, promptField } from "./shell/input.ts";
@@ -49,7 +50,9 @@ export async function mountShell(root: HTMLElement) {
     copy.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
     return [element.dataset.shellFile!, copy];
   }));
-  const fs = createFileSystem(await response.json(), displays.keys(), new URL(location.href), root.dataset.shellCwd);
+  const local = createLocalDrive();
+  const quoted = (value: string) => '"' + value.replaceAll('"', '\\"') + '"';
+  const fs = createFileSystem(await response.json(), displays.keys(), new URL(location.href), root.dataset.shellCwd, local);
   const { files, articles, directories, path, existing, isDirectory } = fs;
 
   function updatePrompt() { prompt.textContent = `visitor@web:${fs.cwd === "/" ? "~" : "~" + fs.cwd}$`; }
@@ -133,7 +136,16 @@ export async function mountShell(root: HTMLElement) {
       for (const [dir, { entries }] of directories) {
         row(dir.slice(1) + "/", `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`, null, `cd ${dir}`);
       }
+      row("local/", "browser files", null, "cd /local");
       for (const name of files) row(name.slice(1), "", null, `cat ${name}`);
+      return;
+    }
+    if (localPath(resolved)) {
+      if (!isDirectory(resolved)) return row(resolved.split("/").at(-1)!, "", null, "cat " + quoted(resolved));
+      const names = local.list(resolved);
+      if (!names.length) return print("This local folder is empty.", "shell-count");
+      for (const name of names) row(name, "", null,
+        (name.endsWith("/") ? "cd " : "cat ") + quoted(resolved + "/" + name.replace(/\/$/, "")));
       return;
     }
     const directory = directories.get(resolved);
@@ -148,6 +160,7 @@ export async function mountShell(root: HTMLElement) {
   async function read(value: string) {
     const resolved = existing(value);
     if (isDirectory(resolved)) throw new Error(`${value}: is a directory. try ls ${value}`);
+    if (localPath(resolved) && resolved !== localRoot) return print(local.read(resolved) ?? "");
     const display = displays.get(resolved);
     if (display) return append(display.cloneNode(true) as HTMLElement);
     if (files.has(resolved)) {
@@ -260,7 +273,7 @@ export async function mountShell(root: HTMLElement) {
   function context(signal: AbortSignal): ShellContext {
     return Object.freeze({
       input: (message: string, options?: InputOptions) => readInput(message, signal, options),
-      parseArgs, print, progress, append, clear, read, list, path, existing, isDirectory, row,
+      parseArgs, local, print, progress, append, clear, read, list, path, existing, isDirectory, row,
       changeDirectory, open, help: helpText, signal,
       get cwd() { return fs.cwd; },
       get history() { return [...history]; },

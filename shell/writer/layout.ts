@@ -17,13 +17,13 @@ export function layout() {
     <div class="status">
       <button data-do="mode" title="Toggle insert and normal mode"></button>
       <button data-do="buffers" title="Switch buffer (:buffers)" hidden></button>
-      <button data-do="rename" title="Rename this download"></button>
+      <button data-do="rename" title="Rename this file"></button>
       <span class="modified"></span>
       <span class="notice" role="status"></span>
       <span class="counts"></span>
       <span class="position"></span>
       <button data-do="open" title="Open a local file (:e)">[ open ]</button>
-      <button data-do="save" title="Download file (:w)">[ save ]</button>
+      <button data-do="save" title="Save file (:w)">[ save ]</button>
       <button data-do="menu" title="Writer menu (F1)">[ menu ]</button>
     </div>
     <input type="file" accept="${extensions},.zip" multiple hidden>
@@ -55,13 +55,13 @@ export const help = `
     <dt>:example 3d</dt><dd>Render a rotating ASCII cube with shaded faces</dd>
     <dt>Ctrl+Space</dt><dd>Complete code or a relative import in Insert mode</dd>
     <dt>:export</dt><dd>Download all buffers as writer.zip</dd>
-    <dt>:w [name.md]</dt><dd>Download · Ctrl or Cmd + S also saves</dd>
-    <dt>:wq</dt><dd>Download and quit · multiple buffers become a ZIP</dd>
+    <dt>:w [name.md]</dt><dd>Save locally or download · Ctrl or Cmd + S also saves</dd>
+    <dt>:wq</dt><dd>Save and quit · export projects as ZIP</dd>
     <dt>:q / :q!</dt><dd>Quit / discard unsaved edits and quit</dd>
     <dt>:format</dt><dd>Formatting, tables, equations and code blocks</dd>
     <dt>:outline</dt><dd>Jump to a heading</dd>
     <dt>:colorscheme</dt><dd>Compare syntax colors · :colo ember selects Ember</dd>
     <dt>F1</dt><dd>Open the writer menu</dd>
   </dl>
-  <p>Files stay in memory. Save downloads a copy. It never overwrites the original or publishes a post.</p>
+  <p>Files opened under /local autosave in this browser. Other files stay in memory until downloaded. Saving never publishes a post.</p>
   <p>Import useMount from "#hooks" inside an MDX file and call it in an exported component that returns one HTML element. For separate TSX modules, see :example. Run enables client code and inline scripts for that output. Only run code you trust.</p>`;

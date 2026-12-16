@@ -38,7 +38,7 @@ export default function siteShell() {
     const files = site.files.filter(file => file.outputPath.startsWith(prefix))
       .map(file => file.outputPath.slice(prefix.length)).sort((a, b) => a.localeCompare(b));
     for (const name of files) {
-      if (name === "banner.txt" || collections.some(dir => dir.name === name)) throw new Error(`Reserved shell filename: ${name}`);
+      if (name === "banner.txt" || name === "local" || collections.some(dir => dir.name === name)) throw new Error(`Reserved shell filename: ${name}`);
       // File rows run an unquoted cat command and Tab completes one token.
       if (!/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(name)) {
         throw new Error(`Invalid shell filename: ${name}. Use a single name with letters, numbers, dots, underscores or hyphens.`);
